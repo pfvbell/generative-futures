@@ -1,0 +1,94 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import QuoteTable from '../components/QuoteTable.astro';
+import analogyData from '../data/analogies.json';
+import { breadcrumbSchema, PERSON_ID, ORG_ID, WEBSITE_ID } from '../lib/schema';
+import { SITE } from '../site.config';
+
+const entries = analogyData.entries as any[];
+const years = entries.map((e) => e.year).filter(Boolean).sort();
+const yearRange = years.length ? `${years[0]}–${years[years.length - 1]}` : '';
+const speakers = new Set(entries.map((e) => e.speaker)).size;
+
+const pageTitle = 'The AI Analogy Quote Bank';
+const pageDesc =
+  'A filterable, sortable table of how world leaders, lab CEOs and researchers have described AI, every quote tagged by speaker, date, and type of analogy. Companion to The AI Analogy War.';
+const path = '/analogy-quotes';
+const url = `${SITE.url}${path}`;
+const published = '2026-07-21T09:00:00.000Z';
+const keywords = ['AI analogy quotes', 'AI metaphor quotes', 'what leaders say about AI', 'AI analogy database', 'AI quotes by politicians and CEOs'];
+
+const schema = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: pageTitle,
+    name: pageTitle,
+    description: pageDesc,
+    url,
+    inLanguage: SITE.language,
+    datePublished: published,
+    dateModified: published,
+    keywords: keywords.join(', '),
+    author: { '@id': PERSON_ID },
+    publisher: { '@id': ORG_ID },
+    isPartOf: { '@id': WEBSITE_ID },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+  },
+  breadcrumbSchema([
+    { name: 'Home', path: '/' },
+    { name: 'The Analogy War', path: '/analogy-war' },
+    { name: 'Quote bank', path },
+  ]),
+];
+---
+
+<BaseLayout title={pageTitle} description={pageDesc} path={path} ogType="article" publishedTime={published} keywords={keywords} schema={schema}>
+  <div class="qb">
+    <header class="qb-hero">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a> › <a href="/analogy-war">The Analogy War</a> › <span>Quote bank</span>
+        </nav>
+        <p class="eyebrow">Companion · The Analogy War</p>
+        <h1>The AI analogy quote bank</h1>
+        <p class="lede">
+          Every on-the-record statement in the dataset, in one filterable table: how presidents, prime
+          ministers, lab CEOs and AI researchers have reached for a metaphor to explain AI, tagged by
+          who said it, when, and what kind of analogy it is. Search it, sort it, filter it.
+        </p>
+        <ul class="qb-meta">
+          <li>{entries.length} statements</li>
+          <li>{speakers} speakers</li>
+          <li>{yearRange}</li>
+          <li>7 analogy types</li>
+        </ul>
+      </div>
+    </header>
+
+    <div class="container">
+      <QuoteTable />
+      <p class="qb-back">
+        <a class="btn btn-ghost" href="/analogy-war">← Back to The Analogy War</a>
+      </p>
+    </div>
+  </div>
+</BaseLayout>
+
+<style>
+  /* Page-level: eyebrows in sentence case, not caps. */
+  .eyebrow { text-transform: none; letter-spacing: 0.02em; }
+  .qb-hero {
+    padding: 2.5rem 0 2rem;
+    background-color: var(--paper);
+    background-image: var(--grid-bg);
+    background-size: 24px 24px;
+    border-bottom: 1px solid var(--ink);
+    margin-bottom: 2.25rem;
+  }
+  .qb-hero h1 { max-width: 18ch; margin: 0.35rem 0 0; }
+  .qb-hero .lede { max-width: 55ch; margin-top: 1rem; }
+  .qb-meta { list-style: none; padding: 0; margin: 1.5rem 0 0; display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.03em; color: var(--muted); }
+  .qb-meta li { white-space: nowrap; }
+  .qb-back { margin: 2rem 0 4rem; }
+</style>

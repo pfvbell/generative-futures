@@ -14,20 +14,24 @@ export const SITE = {
   name: 'Generative Futures',
   /** Used in <title> suffixes and JSON-LD. */
   shortName: 'Generative Futures',
-  tagline: 'Building progressive technological futures',
+  /**
+   * Brand copy is quoted from Phil's essay "What are Generative Futures?"
+   * (29 Jan 2026). Keep it that way: no invented taglines.
+   */
+  tagline: 'Technologies are malleable.',
   /** One-line description used as the default meta description + Org schema. */
   description:
-    'Generative Futures explores the political economy of AI, how democratic societies can steer technology toward a progressive future, instead of being steered by it. Essays and podcasts by Phil Bell.',
-  /** Longer "elevator pitch" used on the homepage hero + About page intro. */
+    'Generative Futures is a project dedicated to steering AI toward a progressive future. Essays and podcasts by Phil Bell.',
+  /** The mission line, shown in the footer. */
   mission:
-    'A project dedicated to escaping techno-determinism and thinking through how to build progressive technological futures.',
+    'Generative Futures is a project dedicated to steering AI toward a progressive future.',
   /** Production URL. Must match `site` in astro.config.mjs. */
   url: 'https://generativefutures.app',
   locale: 'en_GB',
   language: 'en',
   /** Default social-share image (relative to /public). */
   defaultOgImage: '/og-default.png',
-  themeColor: '#0b1f3a',
+  themeColor: '#101418',
 } as const;
 
 export const AUTHOR = {
@@ -101,6 +105,8 @@ export const NAV = [
   { label: 'Start here', href: '/start-here' },
   { label: 'Essays & podcasts', href: '/posts' },
   { label: 'Topics', href: '/topics' },
+  { label: 'The Analogy War', href: '/analogy-war' },
+  { label: 'National Accounts', href: '/national-accounts' },
   { label: 'Podcast', href: '/podcast' },
   { label: 'About', href: '/about' },
 ] as const;

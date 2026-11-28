@@ -1,0 +1,996 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PlatformLinks from '../components/PlatformLinks.astro';
+import AnalogyTracker from '../components/AnalogyTracker.astro';
+import PublicationFrequency from '../components/PublicationFrequency.astro';
+import KeyPeople from '../components/KeyPeople.astro';
+import analogyData from '../data/analogies.json';
+import { breadcrumbSchema, faqSchema, PERSON_ID, ORG_ID, WEBSITE_ID } from '../lib/schema';
+import { SITE, PLATFORMS } from '../site.config';
+
+const analogyTotal = (analogyData as any).total;
+
+/* ------------------------------------------------------------------ *
+ * The AI Analogy War, a corpus study of AI metaphor.
+ * All charts render as static HTML at build time (SEO/AEO first):
+ * heatmap colours are computed here in the frontmatter, no client JS.
+ * ------------------------------------------------------------------ */
+
+const FAMILIES = [
+  { k: 'creature', label: 'Creature', sub: 'shoggoth · god', prec: 55 },
+  { k: 'weapon', label: 'Weapon', sub: 'nuclear · arms race', prec: 25 },
+  { k: 'mindbio', label: 'Organism', sub: 'brain · evolution', prec: 16 },
+  { k: 'infra', label: 'Infrastructure', sub: 'electricity · press', prec: 48 },
+  { k: 'tool', label: 'Tool', sub: 'intern · co-pilot', prec: 5 },
+  { k: 'deflation', label: 'Deflation', sub: 'parrot · autocomplete', prec: 12 },
+] as const;
+
+type FamKey = (typeof FAMILIES)[number]['k'];
+
+const COMM: { label: string; src: string; w: string; v: Record<FamKey, number>; sub: number }[] = [
+  { label: 'Rationalist', src: 'LessWrong · Alignment Forum', w: '6.4M', v: { creature: 3.6, weapon: 2.5, mindbio: 1.8, infra: 0.9, tool: 0.4, deflation: 2.3 }, sub: 1516 },
+  { label: 'EA / AI-safety', src: 'EA Forum', w: '1.3M', v: { creature: 0.8, weapon: 5.2, mindbio: 2.3, infra: 2.2, tool: 0.3, deflation: 1.2 }, sub: 1160 },
+  { label: 'Industry-policy', src: 'Import AI', w: '0.34M', v: { creature: 2.7, weapon: 4.2, mindbio: 2.3, infra: 1.4, tool: 0.2, deflation: 1.3 }, sub: 848 },
+  { label: 'Policy', src: 'Transformer', w: '0.24M', v: { creature: 3.9, weapon: 4.9, mindbio: 1.5, infra: 6.5, tool: 0.6, deflation: 3.7 }, sub: 731 },
+  { label: 'Practitioner', src: 'One Useful Thing', w: '0.22M', v: { creature: 3.4, weapon: 0.7, mindbio: 0.0, infra: 3.9, tool: 1.7, deflation: 1.8 }, sub: 1302 },
+  { label: 'ML-industry', src: 'Interconnects', w: '0.31M', v: { creature: 0.5, weapon: 1.2, mindbio: 0.1, infra: 0.0, tool: 0.3, deflation: 1.9 }, sub: 1724 },
+  { label: 'Dev / builder', src: 'Latent Space', w: '0.81M', v: { creature: 0.6, weapon: 0.9, mindbio: 0.3, infra: 0.1, tool: 0.5, deflation: 1.6 }, sub: 2138 },
+  { label: 'AI-ethics / critical', src: 'AI Snake Oil · Marcus', w: '0.18M', v: { creature: 0.0, weapon: 13.0, mindbio: 0.1, infra: 8.4, tool: 0.5, deflation: 13.6 }, sub: 967 },
+];
+
+const MAXV = 13.6;
+const HEAT_LO: [number, number, number] = [237, 241, 246];
+const HEAT_HI: [number, number, number] = [11, 31, 58]; // --navy
+const lerp = (a: number[], b: number[], t: number) =>
+  a.map((x, i) => Math.round(x + (b[i] - x) * t));
+const lumin = (c: number[]) => {
+  const r = c.map((x) => {
+    x /= 255;
+    return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r[0] + 0.7152 * r[1] + 0.0722 * r[2];
+};
+const heat = (v: number) => {
+  const t = Math.sqrt(v / MAXV);
+  const bg = lerp(HEAT_LO, HEAT_HI, t);
+  return { bg: `rgb(${bg[0]},${bg[1]},${bg[2]})`, fg: lumin(bg) > 0.45 ? '#14181f' : '#eef1f5' };
+};
+const rows = COMM.map((c) => {
+  const mx = Math.max(...FAMILIES.map((f) => c.v[f.k]));
+  return { ...c, mx };
+});
+const barFams = [...FAMILIES].sort((a, b) => b.prec - a.prec);
+
+const NATIONS = [
+  {
+    cls: 'west', flag: 'US / UK · Anglophone', title: 'Monsters, bombs, and dynamos',
+    tag: 'A debate polarised between grandeur and deflation: agency versus mimicry.',
+    frames: [
+      { native: 'Summoning the demon', gloss: 'AI as an uncontrollable conjured being.', src: 'Musk, 2014', url: 'https://www.washingtonpost.com/news/innovations/wp/2014/10/24/elon-musk-with-artificial-intelligence-we-are-summoning-the-demon/' },
+      { native: '“AI is the new electricity”', gloss: 'Civilizational general-purpose technology.', src: 'Andrew Ng, 2017', url: 'https://www.gsb.stanford.edu/insights/andrew-ng-why-ai-new-electricity' },
+      { native: 'A stochastic parrot', gloss: 'Mere statistical mimicry, no meaning.', src: 'Bender et al., 2021', url: 'https://dl.acm.org/doi/10.1145/3442188.3445922' },
+    ],
+  },
+  {
+    cls: 'china', flag: 'China · 官方 & 产业', title: 'Geese, horses, and new infrastructure',
+    tag: 'Animals, statecraft and industrial diffusion, the creature-with-a-will and the doom-bomb are largely absent.',
+    frames: [
+      { native: '头雁效应 · lead-goose effect', gloss: 'AI as the lead goose whose spillover pulls the whole flock forward.', src: 'Xi Jinping · Politburo, 2018', url: 'http://cpc.people.com.cn/n1/2019/0726/c64094-31256975.html' },
+      { native: '千里马 · the thousand-li horse', gloss: '“Let AI run both fast and steady”: development vs governance.', src: 'Xi, WAIC 2026 · Xinhua', url: 'https://www.news.cn/politics/leaders/20260717/c028d5dec8564a3c9d30f23499821892/c.html' },
+      { native: '新基建 · 新质生产力', gloss: '“New infrastructure” · “new quality productive forces.”', src: 'State Council AI Plan, 2017', url: 'https://www.gov.cn/zhengce/content/2017-07/20/content_5211996.htm' },
+      { native: '百模大战 · 卷', gloss: '“War of a hundred models” · “involution” (ruinous competition).', src: '量子位 / 36氪 industry press', url: 'https://www.qbitai.com/' },
+    ],
+  },
+  {
+    cls: 'india', flag: 'India · English-first', title: 'Development infrastructure',
+    tag: 'AI as an amplifier on what India already built: inclusion at population scale, on a budget.',
+    frames: [
+      { native: '“DPI to the power of AI”', gloss: 'AI layered on Digital Public Infrastructure (Aadhaar, UPI), not bolted beside it.', src: 'Nandan Nilekani', url: 'https://www.medianama.com/2025/04/223-ai-in-india-nandan-nilekani-india-digital-infrastructure/' },
+      { native: '#AIForAll · AI for Bharat', gloss: 'Leapfrog for inclusive development; sovereign models in 22 languages.', src: 'NITI Aayog, 2018', url: 'https://www.niti.gov.in/sites/default/files/2023-03/National-Strategy-for-Artificial-Intelligence.pdf' },
+      { native: 'Frugal innovation', gloss: 'Can’t outspend the US/China, so build cheap, efficient, vertical models.', src: 'Mohandas Pai', url: 'https://www.business-standard.com/technology/tech-news/india-must-adopt-frugal-innovation-in-ai-like-deepseek-mohandas-pai-125031201002_1.html' },
+    ],
+  },
+  {
+    cls: 'eu', flag: 'EU · DE / FR', title: 'Sovereignty and rights',
+    tag: 'Less “what is it?” than “who controls it, and whom does it endanger?”',
+    frames: [
+      { native: 'Souveraineté numérique', gloss: 'Digital sovereignty; refusing technological “vassalisation.” (FR)', src: 'Assemblée nationale · Mistral debates', url: 'https://questions.assemblee-nationale.fr/q17/17-9355QE.htm' },
+      { native: 'Donner un sens à l’IA', gloss: '“Giving meaning to AI”: orient it to human/public purpose.', src: 'Villani report, 2018', url: 'https://www.enseignementsup-recherche.gouv.fr/fr/rapport-de-cedric-villani-donner-un-sens-l-intelligence-artificielle-ia-49194' },
+      { native: 'Grundrechte schützen', gloss: 'Protect fundamental rights; reject biometric mass surveillance. (DE)', src: 'Netzpolitik · AlgorithmWatch', url: 'https://netzpolitik.org/2023/kuenstliche-intelligenz-die-sechs-groessten-probleme-im-ai-act/' },
+    ],
+  },
+];
+
+const DOSSIER = [
+  { name: 'Creature', ex: 'shoggoth · genie · god', prec: '55% live',
+    illum: 'Genuine unpredictability and goal-divergence: reward-hacking is a real Midas/genie story; a fluent surface over an alien process.',
+    hide: 'The company that built, priced and profits from the “being”; that it is a stateless function sampled per prompt, not a continuous will.',
+    presc: 'Contain, align, “keep the mask on,” fear. You cannot merely debug a demon.',
+    tell: 'A genie understands your wish; a misaligned model does not. Misalignment is the absence of the very understanding subject the frame smuggles in.' },
+  { name: 'Weapon', ex: 'nuclear · arms race', prec: '25% live',
+    illum: 'Real dual-use and proliferation risk; genuine race dynamics; Oppenheimer-grade moral weight; a fit with arms-control regimes.',
+    hide: 'That AI is overwhelmingly civilian and commercial; there is no countable yield, no inspectable stockpile, no clean MAD equilibrium.',
+    presc: 'Win the race and/or contain it: deterrence, non-proliferation, export controls, red lines.',
+    tell: 'The frame is self-fulfilling: it rhetorically justifies the very arms race it warns against.' },
+  { name: 'Infrastructure', ex: 'electricity · printing press', prec: '48% live',
+    illum: 'Real general-purpose diffusion across every sector; the documented productivity J-curve; historical humility about timelines.',
+    hide: 'Agency, deliberate misuse, and concentration of ownership. Electricity never pursued a goal, lied, or turned on its operators.',
+    presc: 'Adopt, invest, reskill. The failure mode is under-adoption, not catastrophe.',
+    tell: 'Past general-purpose technologies were inert; this one can act, deceive and be aimed. The “neutral substrate” frame erases exactly that.' },
+  { name: 'Tool', ex: 'intern · co-pilot · calculator', prec: '5% live',
+    illum: 'Delegability and human control; errors as ordinary QA; continuity with calculators and employees.',
+    hide: 'Autonomy without a task-giver; that scaling to “a country of workers” is a categorical, not incremental, change.',
+    presc: 'Adopt, delegate, supervise, upskill. Responsibility rests with the user.',
+    tell: 'An intern is bounded and accountable; a stochastic, unbounded, confidently-wrong system is not “an intern.”' },
+  { name: 'Deflation', ex: 'parrot · autocomplete · normal tech', prec: '12% live',
+    illum: 'The real mechanism (next-token prediction, lossy compression); human authorship and accountability; genuine hype and bubble incentives.',
+    hide: 'Surprising emergent capability and documented tool-use and scheming that “just autocomplete” waves away.',
+    presc: 'Deflate expectations, demand evidence, regulate as normal technology, name the fraud.',
+    tell: 'It trades the grand frame’s over-crediting for a symmetrical under-crediting, and can serve incumbents minimising disruption.' },
+  { name: 'The verb', ex: 'wants · thinks · knows · hallucinates', prec: 'ambient',
+    illum: 'The verbs track real behavioural regularities: the system answers, revises, “corrects its mistakes,” and reads as a knowing agent.',
+    hide: 'That “knows / believes / hallucinates” answer the interiority question by grammar, not evidence, and launder the deployer’s accountability.',
+    presc: '“Teach it,” “correct it,” “reduce hallucinations”: remedies aimed at a mind, not at redesigning a generator.',
+    tell: 'Every verb presupposes the very subject whose existence is the thing in dispute.' },
+];
+
+const faqs = [
+  {
+    question: 'What is the AI Analogy War?',
+    answer:
+      'It is a corpus study of the metaphors people use to describe artificial intelligence (electricity, the shoggoth, the arms race, the stochastic parrot) across roughly 9.8 million words of forums, Substacks and policy writing. It measures which communities and countries reach for which analogy, and analyses what each frame reveals and hides, using the frameworks of Khong (Analogies at War), Lakoff (conceptual metaphor) and Neustadt & May (Thinking in Time).',
+  },
+  {
+    question: 'Do different communities use different analogies for AI?',
+    answer:
+      'Yes, and sharply. AI-rationalists (LessWrong, the Alignment Forum) reach most for creature metaphors: the shoggoth, the golem, “building a god.” The AI-safety and effective-altruism world reaches for weapons: the arms race, the Manhattan Project, mutual assured destruction. Practitioners reach for the tool: the intern, the co-pilot. The critical camp (AI Snake Oil, Gary Marcus) has the highest rate of deflationary framing and uses the creature frame essentially never. Policy writers borrow from every family at once.',
+  },
+  {
+    question: 'Do different countries use different metaphors for AI?',
+    answer:
+      'Yes. Where the Anglophone West argues about monsters and bombs, official Chinese discourse reaches for animals, statecraft and infrastructure: AI as a “lead goose” (头雁) whose spillover pulls the flock forward, a “thousand-li horse” (千里马) that must run fast and steady, and “new infrastructure” (新基建). India frames AI as development infrastructure (“DPI to the power of AI,” #AIForAll). Continental Europe frames it around sovereignty and fundamental rights.',
+  },
+  {
+    question: 'What is the most common metaphor for AI?',
+    answer:
+      'The one no one notices: the verb. Saying an AI “wants,” “thinks,” “knows,” “believes” or “hallucinates” is submerged anthropomorphism, and it runs at roughly 1,000–2,000 hits per 100,000 words in every community measured, around a hundred times more often than any single explicit analogy, and just as often in the critical camp that consciously rejects anthropomorphism.',
+  },
+  {
+    question: 'Are AI analogies helping or hurting the debate?',
+    answer:
+      'Both: there is no analogy-free way to describe something genuinely new. The study identifies three recurring failure modes: capture (one frame monopolising a community’s imagination and becoming the conclusion), the skipped audit (almost no one names how AI is unlike the bomb, the brain, or the parrot), and the invisible frame (the submerged verbs do the most quiet work and get the least scrutiny).',
+  },
+];
+
+const pageTitle = 'The AI Analogy War';
+const pageDesc =
+  'A corpus study of the metaphors we use for AI: electricity, shoggoth, arms race, stochastic parrot. Which communities and countries reach for which analogy, and what each frame reveals and hides.';
+const path = '/analogy-war';
+const url = `${SITE.url}${path}`;
+const published = '2026-07-21T09:00:00.000Z';
+const keywords = [
+  'AI analogies', 'AI metaphors', 'conceptual metaphor', 'Lakoff', 'Analogies at War', 'Khong',
+  'stochastic parrot', 'AI as electricity', 'shoggoth', 'AI arms race', 'political economy of AI',
+];
+
+const articleSchema = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: pageTitle,
+  name: pageTitle,
+  description: pageDesc,
+  url,
+  inLanguage: SITE.language,
+  datePublished: published,
+  dateModified: published,
+  keywords: keywords.join(', '),
+  about: ['AI metaphor', 'Conceptual metaphor theory', 'Political economy of AI', 'AI discourse', 'AI governance']
+    .map((name) => ({ '@type': 'Thing', name })),
+  author: { '@id': PERSON_ID },
+  publisher: { '@id': ORG_ID },
+  isPartOf: { '@id': WEBSITE_ID },
+  mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+};
+const schema = [
+  articleSchema,
+  breadcrumbSchema([
+    { name: 'Home', path: '/' },
+    { name: pageTitle, path },
+  ]),
+  faqSchema(faqs),
+];
+---
+
+<BaseLayout
+  title={pageTitle}
+  description={pageDesc}
+  path={path}
+  ogType="article"
+  publishedTime={published}
+  modifiedTime={published}
+  keywords={keywords}
+  schema={schema}
+>
+  <div class="awar">
+    <!-- MASTHEAD -->
+    <header class="aw-hero">
+      <div class="container">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a> › <span>The AI Analogy War</span>
+        </nav>
+        <p class="eyebrow">Research · The political economy of AI</p>
+        <h1>The AI Analogy War</h1>
+        <p class="lede">
+          Electricity or a shoggoth? A new species or spicy autocomplete? The metaphors we reach for
+          to explain AI don’t merely describe it: <strong>each one smuggles in a verdict</strong>
+          about what the thing is, what’s at stake, and what we should do. So we counted them, across
+          ten million words. The frames are not shared, and whoever sets the metaphor sets the debate.
+        </p>
+        <ul class="aw-meta">
+          <li>3,415 documents</li><li>9.8M words</li><li>7 analogy families</li>
+          <li>8 communities · 5 polities</li><li>Lexicon → LLM adjudication</li>
+        </ul>
+      </div>
+    </header>
+
+    <div class="container">
+      <div class="callout aw-tldr">
+        <h2>In short</h2>
+        <p>
+          Across a 9.8-million-word corpus, distinct communities reach for distinct AI metaphors:
+          rationalists for <strong>creatures</strong>, the safety world for the <strong>bomb</strong>,
+          practitioners for the <strong>tool</strong>, and the critical camp for <strong>deflation</strong>
+          (the “stochastic parrot”), which uses creature metaphors essentially never. Nations differ in
+          kind: China reaches for animals and infrastructure (the “lead goose,” the “thousand-li horse,”
+          “new infrastructure”), not monsters and bombs. The single most common metaphor is invisible:
+          the verb, saying AI “wants” or “knows,” runs ~100× any explicit analogy. Analogies are
+          unavoidable and useful, but they curdle through <strong>capture</strong>, the
+          <strong>skipped audit</strong>, and the <strong>invisible frame</strong>.
+        </p>
+      </div>
+    </div>
+
+    <!-- PREMISE -->
+    <section class="section">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">The premise</p>
+          <h2>An analogy is a compressed argument</h2>
+          <p class="lede" style="color:var(--ink);">
+            Three books supply the method. Read together, they turn “nice metaphor” into something you
+            can measure.
+          </p>
+        </div>
+        <div class="aw-triad">
+          <div class="aw-cell">
+            <p class="aw-who">Khong · 1992</p>
+            <h3>Analogies do work</h3>
+            <p>In <em>Analogies at War</em>, a single historical parallel silently performs six jobs. It
+              defines the situation, fixes the stakes, prescribes a response, predicts the outcome, assigns
+              the morality, and names the danger.</p>
+          </div>
+          <div class="aw-cell">
+            <p class="aw-who">Lakoff · 1980</p>
+            <h3>Metaphors hide</h3>
+            <p>Every metaphor <em>highlights</em> some features of its target and <em>hides</em> others.
+              Choose “electricity” and agency disappears; choose “shoggoth” and the company that built it
+              disappears.</p>
+          </div>
+          <div class="aw-cell">
+            <p class="aw-who">Neustadt &amp; May · 1986</p>
+            <h3>Audit the fit</h3>
+            <p>The antidote from <em>Thinking in Time</em>: before acting on an analogy, say out loud how
+              the present case is genuinely <em>like</em>, and how it is <em>unlike</em>, the thing you
+              compare it to.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FINDING 01 -->
+    <section class="section section--soft">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Finding 01 · The tribes</p>
+          <h2>Every tribe has its monster, or bans one</h2>
+          <p class="lede" style="color:var(--ink);">
+            We measured seven families of analogy across eight English-language communities, then had a
+            language model confirm each hit was a live metaphor, not a dead one. The pattern is not subtle.
+          </p>
+        </div>
+
+        <figure class="aw-exhibit">
+          <figcaption>
+            <span class="aw-lbl">Exhibit A · Theatre map</span>
+            <span class="aw-unit">confirmed analogies per 100,000 words · <span class="aw-mark">▍</span> = each tribe’s dominant frame</span>
+          </figcaption>
+          <div class="aw-scroll">
+            <table class="aw-heat">
+              <caption class="aw-sr">Rate of each analogy family by community, confirmed analogies per 100,000 words</caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="aw-corner">Tribe ↓ · Frame →</th>
+                  {FAMILIES.map((f) => (
+                    <th scope="col" class="aw-fam">{f.label}<span>{f.sub}</span></th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((c) => (
+                  <tr>
+                    <th scope="row" class="aw-row"><span class="aw-rname">{c.label}</span><span class="aw-rsrc">{c.src} · {c.w} words</span></th>
+                    {FAMILIES.map((f) => {
+                      const val = c.v[f.k];
+                      const h = heat(val);
+                      const isMax = val === c.mx && val > 0;
+                      return (
+                        <td
+                          class={isMax ? 'aw-c aw-c--max' : 'aw-c'}
+                          style={`background:${h.bg};color:${h.fg}`}
+                          title={`${c.label} · ${f.label}: ${val.toFixed(1)} per 100k words`}
+                        >{val.toFixed(1)}</td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div class="aw-axis"><span>◄ inflates</span><span>deflates ►</span></div>
+        </figure>
+
+        <div class="prose">
+          <p>The <strong>rationalists</strong> of LessWrong and the Alignment Forum reach, more than
+            anyone, for <strong>creatures</strong>: the shoggoth, the golem, the alien, “building a god.”
+            The <strong>AI-safety and effective-altruism</strong> world reaches for the <strong>bomb</strong>:
+            arms race, Manhattan Project, mutual assured destruction. The <strong>practitioners</strong>
+            reach for the <strong>tool</strong>: the intern, the co-worker, the co-pilot. And
+            <strong>policy</strong> writers borrow from every family at once.</p>
+          <p>Then there is the <strong>critical camp</strong>: Narayanan and Kapoor’s <em>AI Snake Oil</em>,
+            Gary Marcus. It has the highest rate of <strong>deflationary</strong> framing of anyone, and it
+            uses the creature frame <strong>essentially zero times</strong>. It refuses to anthropomorphise
+            on principle, and the refusal is measurable. Its one grand gesture is <em>nuclear</em>, but
+            reached for to <em>argue against</em> a race, not to cheer one on.</p>
+
+          <blockquote>
+            “[The shoggoth] represents something that thinks in a way that humans don’t understand and
+            that’s totally different from the way that humans think.”
+            <cite>@TetraspaceWest, creator of the shoggoth meme · via <a href="https://www.nytimes.com/2023/05/30/technology/shoggoth-meme-ai.html">The New York Times, 2023</a></cite>
+          </blockquote>
+          <blockquote>
+            “Mitigating the risk of extinction from AI should be a global priority alongside other
+            societal-scale risks such as pandemics and nuclear war.”
+            <cite>Center for AI Safety, signed by Hinton, Bengio, Altman, Hassabis, Amodei · <a href="https://www.safe.ai/work/statement-on-ai-risk">Statement on AI Risk, 2023</a></cite>
+          </blockquote>
+          <blockquote>
+            “To view AI as normal is… to reject the presumption that AI is a separate species that will
+            either save or destroy humanity.”
+            <cite>Arvind Narayanan &amp; Sayash Kapoor · <a href="https://knightcolumbia.org/content/ai-as-normal-technology">AI as Normal Technology, 2025</a></cite>
+          </blockquote>
+        </div>
+      </div>
+    </section>
+
+    <!-- DRILL DOWN: PUBLICATIONS -->
+    <section class="section">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Drill down · By publication</p>
+          <h2>Which outlet reaches for which frame</h2>
+          <p class="lede" style="color:var(--ink);">
+            The tribe-level signatures resolve cleanly at the level of individual publications. The
+            Alignment Forum and LessWrong run on <em>creatures</em>; Gary Marcus and Interconnects on
+            <em>deflation</em>; One Useful Thing and Transformer on <em>infrastructure</em>; the EA Forum
+            and (for critique) AI Snake Oil on the <em>bomb</em>.
+          </p>
+        </div>
+        <PublicationFrequency />
+      </div>
+    </section>
+
+    <!-- FINDING 02 -->
+    <section class="section">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Finding 02 · Loud ≠ sincere</p>
+          <h2>The safest analogies are the least meant</h2>
+          <p class="lede" style="color:var(--ink);">
+            Counting keywords isn’t enough. Most are dead metaphor or product names. A second,
+            adjudicating pass judged each candidate sentence: live analogy, or literal / mention /
+            lexicalised? The result is a precision score per family: how often the word is actually meant.
+          </p>
+        </div>
+        <figure class="aw-exhibit aw-exhibit--pad">
+          <figcaption>
+            <span class="aw-lbl">Exhibit B · Sincerity</span>
+            <span class="aw-unit">share of keyword hits confirmed as a live analogy</span>
+          </figcaption>
+          <div class="aw-bars">
+            {barFams.map((f) => (
+              <div class="aw-bar-row">
+                <span class="aw-blab">{f.label}</span>
+                <span class="aw-track"><span class="aw-fill" style={`width:${(f.prec / 55) * 100}%`}></span></span>
+                <span class="aw-bval">{f.prec}%</span>
+              </div>
+            ))}
+          </div>
+        </figure>
+        <div class="prose">
+          <p>When someone writes <strong>shoggoth</strong>, they almost always mean it: 55% of hits are
+            live metaphor. When someone writes that AI is “just a <strong>tool</strong>” or a “copilot,”
+            they almost never mean it as a developed analogy: barely 1 in 20 survives, and “copilot” is
+            usually just the product name. The vivid, disreputable metaphors are the sincere ones; the
+            safe, respectable ones are mostly furniture. It is a strange result for the debate: the frames
+            we treat as sober description are the ones doing the least honest work.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FINDING 03 -->
+    <section class="section section--soft">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Finding 03 · The invisible frame</p>
+          <h2>The analogy no one notices</h2>
+          <p class="lede" style="color:var(--ink);">The loudest metaphor in AI isn’t electricity or the bomb. It’s the verb.</p>
+        </div>
+        <div class="aw-stat">
+          <div class="aw-bignum">≈100×<span>how much more often AI is said to <em>want, think, know, believe</em> than it is compared to any single explicit analogy</span></div>
+          <div class="aw-scale">
+            <div class="aw-sv"><span>Submerged verbs</span><span class="aw-svt"><span class="aw-svf" style="width:100%;background:var(--navy)"></span></span></div>
+            <div class="aw-sv"><span>Weapon (top tribe)</span><span class="aw-svt"><span class="aw-svf" style="width:1.1%;background:var(--amber)"></span></span></div>
+            <div class="aw-sv"><span>Creature (top tribe)</span><span class="aw-svt"><span class="aw-svf" style="width:0.9%;background:var(--accent)"></span></span></div>
+            <div class="aw-sv aw-sv--note"><span></span><span>per 100k words · linear scale</span></div>
+          </div>
+        </div>
+        <div class="prose">
+          <p><em>The model wants. It thinks. It knows. It believes. It’s learning to reason.</em> This
+            submerged anthropomorphism runs at roughly <strong>1,000–2,000 hits per 100,000 words in every
+            single community</strong>, and it is just as common in the critical camp that consciously
+            rejects anthropomorphism as everywhere else. You can refuse to call it a shoggoth and still say
+            it “understands.” The metaphor is in the grammar, and no one is immune. Each verb (<em>believes, hallucinates, reasons</em>) answers the hardest question about these systems (is
+            anyone home?) not with evidence, but with a choice of word.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- FIELD MAP -->
+    <section class="section">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Field map · The polities</p>
+          <h2>The nations do not share a bestiary</h2>
+          <p class="lede" style="color:var(--ink);">
+            Where the Anglophone West argues about monsters and bombs, other polities reach into entirely
+            different source domains: animals, farms, infrastructure, sovereignty, rights. This layer is
+            <strong>qualitative</strong>: native-language framings with sources, not counts.
+          </p>
+        </div>
+        <div class="aw-arsenal">
+          {NATIONS.map((n) => (
+            <article class={`aw-nation aw-nation--${n.cls}`}>
+              <span class="aw-flag">{n.flag}</span>
+              <h3>{n.title}</h3>
+              <p class="aw-tag">{n.tag}</p>
+              <div class="aw-frames">
+                {n.frames.map((fr) => (
+                  <div class="aw-frame">
+                    <span class="aw-native">{fr.native}</span>
+                    <span class="aw-gloss">{fr.gloss}</span>
+                    <span class="aw-fsrc">{fr.url ? <a href={fr.url}>{fr.src}</a> : fr.src}</span>
+                  </div>
+                ))}
+              </div>
+            </article>
+          ))}
+        </div>
+        <div class="prose">
+          <p class="muted" style="font-size:0.95rem;">
+            A caution the data demands: this is a landscape sketch, not a scoreboard. Chinese social media
+            and most non-German/French European discourse were not machine-accessible, so the polities
+            cannot be ranked against each other by rate, only characterised. What is robust is the
+            <em>difference in kind</em>: the source domains a culture reaches for are its own.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOMB & DYNAMO -->
+    <section class="section section--soft">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Finding 04 · Nations at the lectern</p>
+          <h2>The bomb and the dynamo</h2>
+          <p class="lede" style="color:var(--ink);">
+            The clearest split in the whole debate is between the United States and China. US elites
+            reach for <strong>the bomb</strong> (Manhattan Project, arms race, existential risk), which
+            licenses secrecy, export controls and a race to win. Chinese elites reach for <strong>the
+            dynamo</strong> (electricity, the steam engine, "new infrastructure"), which licenses
+            diffusion, adoption targets and "empowerment." The metaphor <em>is</em> the governance model.
+          </p>
+        </div>
+
+        <div class="aw-contrast">
+          <article class="aw-side aw-side--us">
+            <span class="aw-side-h">🇺🇸 United States: <b>contain &amp; win</b></span>
+            <ul>
+              <li>"Scientists look at their creation and just say, <em>what have we done?</em>", <b>Sam Altman</b>, likening GPT-5 testing to the Manhattan Project <span class="aw-s">(Theo Von podcast, 2025)</span></li>
+              <li>"Risk of extinction from AI… alongside pandemics and <em>nuclear war</em>." <b>CAIS statement</b>, 350+ signatories <span class="aw-s">(2023)</span></li>
+              <li>The White House AI plan is literally titled <em>Winning the Race</em> <span class="aw-s">(2025)</span></li>
+            </ul>
+          </article>
+          <article class="aw-side aw-side--cn">
+            <span class="aw-side-h">🇨🇳 China: <b>diffuse &amp; empower</b></span>
+            <ul>
+              <li>"The steam engine heralded industrial civilization… the Internet brought the world together." <b>Xi Jinping</b>, situating AI in the arc of general-purpose technologies <span class="aw-s">(WAIC keynote, 2026)</span></li>
+              <li>AI is "a new engine of world economic growth." <b>Xi Jinping</b> <span class="aw-s">(WAIC, 2026)</span></li>
+              <li>China files AI as <em>新基建</em> "new infrastructure," next to 5G and power grids <span class="aw-s">(NDRC, 2020)</span></li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="aw-facts">
+          <div class="aw-fact">
+            <span class="aw-fnum">44 pts</span>
+            <p>Of Chinese respondents, <b>83%</b> see AI as more beneficial than harmful, versus just <b>39%</b> of Americans.
+            <span class="aw-s">Stanford HAI AI Index 2025 (Ipsos, 32 countries)</span></p>
+          </div>
+          <div class="aw-fact">
+            <span class="aw-fnum">0</span>
+            <p>Chinese official documents in the corpus using a <b>nuclear / Manhattan-Project</b> analogy. Every such invocation came from a US or Western figure.
+            <span class="aw-s">"The Bomb and the Dynamo," corpus of ~40 dated uses</span></p>
+          </div>
+          <div class="aw-fact">
+            <span class="aw-fnum">赋能</span>
+            <p>China's 2025 "AI Plus" diffusion plan centres on <em>empower</em> (赋能), <em>integrate</em> (融合) and <em>inclusive benefit</em> (普惠) and, per Trivium China, never once mentions AGI.</p>
+          </div>
+        </div>
+
+        <div class="prose">
+          <p class="muted" style="font-size:0.95rem;">
+            The backbone here is Jeffrey Ding's argument that great-power outcomes hinge on the
+            <em>diffusion capacity</em> of general-purpose technologies, not on who invents first, so the
+            "electricity" framing may be the more strategically astute one. Honest caveats: "AI is the new
+            electricity" was coined by an American (Andrew Ng); Chinese scientists co-signed the 2024
+            IDAIS-Beijing existential-risk "red lines"; and Alibaba has since announced an ASI roadmap. The
+            split is a centre of gravity, not a binary.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TEMPORAL SHIFT -->
+    <section class="section">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Finding 05 · A moving target</p>
+          <h2>The dominant analogy keeps changing</h2>
+          <p class="lede" style="color:var(--ink);">
+            Track the headline metaphor over time and you can watch the mood of the whole field turn: from
+            optimism, to safety panic, to great-power rivalry. The analogy is a leading indicator of policy.
+          </p>
+        </div>
+        <ol class="aw-timeline">
+          <li>
+            <span class="aw-t-era">2016–2018</span>
+            <h3>Electricity &amp; fire</h3>
+            <p>"AI is the new electricity" (Ng); "more profound than fire" (Pichai). <b>Optimism</b>: magnitude and inevitability.</p>
+            <span class="aw-t-lic">Licenses: build faster, don't over-regulate</span>
+          </li>
+          <li>
+            <span class="aw-t-era">2023</span>
+            <h3>Oppenheimer &amp; pandemics</h3>
+            <p>"Risk of extinction… alongside pandemics and nuclear war" (CAIS); the IAEA at the Senate; Bletchley. <b>Existential panic.</b></p>
+            <span class="aw-t-lic">Licenses: summits, safety institutes, red lines</span>
+          </li>
+          <li>
+            <span class="aw-t-era">2024–2026</span>
+            <h3>Manhattan Project &amp; the race</h3>
+            <p>"Winning the Race"; "a new industrial revolution… the steam engine" (Vance); arms-race framing (Amodei). <b>Geopolitical rivalry.</b></p>
+            <span class="aw-t-lic">Licenses: deregulate-to-win, export controls, mobilisation</span>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- AUDIENCE SWITCHING -->
+    <section class="section section--soft">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Finding 06 · The analogy is an instrument</p>
+          <h2>One man, four analogies</h2>
+          <p class="lede" style="color:var(--ink);">
+            The same person switches analogy by audience, proof the frame is a rhetorical tool, not a fixed
+            belief. Sam Altman is the clearest case.
+          </p>
+        </div>
+        <div class="aw-audience">
+          <div class="aw-aud"><span class="aw-aud-to">To journalists</span><h3>Manhattan Project</h3><p>Conveys ambition and historic scale.</p></div>
+          <div class="aw-aud"><span class="aw-aud-to">To the US Senate</span><h3>The IAEA</h3><p>Conveys responsibility; "we've done it before."</p></div>
+          <div class="aw-aud"><span class="aw-aud-to">To investors</span><h3>The printing press</h3><p>Conveys opportunity; the "Intelligence Age."</p></div>
+          <div class="aw-aud"><span class="aw-aud-to">On podcasts</span><h3>"What have we done?"</h3><p>Conveys Oppenheimer gravitas.</p></div>
+        </div>
+        <div class="prose">
+          <p class="muted" style="font-size:0.95rem;">
+            The test: if a figure uses opportunity analogies with investors and danger analogies with
+            regulators (Altman, Amodei), read both as strategic. If they use the same analogy with everyone
+            (Russell's "gorilla problem"; Ng's "electricity"), read it as a genuine belief.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- KEY PEOPLE -->
+    <section class="section">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">The players · By person</p>
+          <h2>Who reaches for which analogy, and how often</h2>
+          <p class="lede" style="color:var(--ink);">
+            Each recurring figure has a signature mix. Sam Altman spans the widest range, from the
+            printing press to the Manhattan Project to "what have we done?"; the safety researchers cluster
+            on danger and governance; the lab founders and investors on transformative-technology framings.
+            Click any figure to read their quotes.
+          </p>
+        </div>
+        <KeyPeople />
+      </div>
+    </section>
+
+    <!-- THE TRACKER -->
+    <section class="section">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">The evidence · Explore</p>
+          <h2>Who compared AI to what, and why</h2>
+          <p class="lede" style="color:var(--ink);">
+            The full curated dataset behind the argument: {analogyTotal} on-the-record statements from world
+            leaders, lab CEOs and researchers. Filter by bloc, speaker or analogy type, search the quotes,
+            and click any statement to see the wording, the rhetorical purpose, and the source.
+          </p>
+        </div>
+        <AnalogyTracker />
+        <p style="margin-top:1.5rem;">
+          <a class="btn btn-ghost" href="/analogy-quotes">Browse every quote as a filterable table →</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- DOSSIER -->
+    <section class="section section--soft">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Dossier · Illuminate / hide</p>
+          <h2>What each frame lets you see, and forces you to miss</h2>
+          <p class="lede" style="color:var(--ink);">
+            The Lakoff–Khong core. For each major analogy: what it genuinely illuminates, what it buries,
+            the action it prescribes, and the single difference the frame hopes you won’t audit.
+          </p>
+        </div>
+        <div class="aw-dossier">
+          {DOSSIER.map((d) => (
+            <article class="aw-file">
+              <div class="aw-famid">
+                <span class="aw-fname">{d.name}</span>
+                <span class="aw-fex">{d.ex}</span>
+                <span class="aw-fprec">{d.prec}</span>
+              </div>
+              <div class="aw-fbody">
+                <div class="aw-lh-grid">
+                  <div class="aw-lh aw-lh--illum"><span class="aw-h">Illuminates</span><p>{d.illum}</p></div>
+                  <div class="aw-lh aw-lh--hide"><span class="aw-h">Hides</span><p>{d.hide}</p></div>
+                </div>
+                <p class="aw-verdict aw-verdict--presc"><span class="aw-pk">Prescribes</span>{d.presc}</p>
+                <p class="aw-verdict aw-verdict--tell"><span class="aw-pk">The tell</span>{d.tell}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- VERDICT -->
+    <section class="section">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Verdict · Helping or hurting?</p>
+          <h2>Both, but three failure modes recur</h2>
+          <p class="lede" style="color:var(--ink);">
+            There is no analogy-free way to talk about something genuinely new. Analogies are
+            load-bearing, and mostly useful. But the corpus shows where they curdle.
+          </p>
+          <ol class="aw-verdict-list">
+            <li>
+              <h3>Capture</h3>
+              <p>When one frame monopolises a community’s imagination (doom-creature among rationalists,
+                electricity among boosters) the analogy stops being a tool for thought and becomes the
+                conclusion. The healthiest discourse in our data is the <em>eclectic</em> one (the policy
+                writers), captured by none.</p>
+            </li>
+            <li>
+              <h3>The skipped audit</h3>
+              <p>Almost no one, in any camp, does the Neustadt–May move of naming how AI is <em>unlike</em>
+                the bomb, the brain, the parrot. The genie understands your wish; a misaligned model, by
+                definition, does not, and that difference is the whole ballgame, yet the genie frame
+                buries it.</p>
+            </li>
+            <li>
+              <h3>The invisible frame</h3>
+              <p>The submerged verbs do more quiet work than any headline metaphor and receive the least
+                scrutiny. Analogy hygiene (say the likeness, say the difference, notice the verb) is
+                cheap, and almost no one does it.</p>
+            </li>
+          </ol>
+          <p>So: are the analogies helping or hurting the conversation about AI? They are running it. The
+            argument about what AI <em>is</em> is being conducted, largely below awareness, as an argument
+            about <em>what it is like</em>, and each side has already chosen the comparison that makes its
+            conclusion feel inevitable. The most useful thing a reader can do is the cheapest: when the next
+            analogy arrives, ask what it is hiding.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- METHOD -->
+    <section class="section section--soft">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Method · How it was built</p>
+          <h2>Corpus, lexicon, adjudication</h2>
+        </div>
+        <div class="aw-method">
+          <div><h3>The corpus</h3><p>3,415 AI-focused documents, ~9.8M words. Rationalist and safety forums (LessWrong, Alignment Forum, EA Forum) via their GraphQL API, AI-tagged; nine Substacks spanning the camps (Zvi, Astral Codex Ten, Interconnects, AI Snake Oil, Gary Marcus, Import AI, One Useful Thing, Transformer, Latent Space) via archive.</p></div>
+          <div><h3>The instrument</h3><p>Seven analogy families with regex seed-lexicons, anchored to three published taxonomies: Maas (55 analogies), Stone (49 Lakoff frames), Hatz (nuclear sub-types). A high-recall pass generates candidates; a language-model pass adjudicates each candidate sentence for use-vs-mention, true family, register and stance.</p></div>
+          <div><h3>The correction</h3><p>821 candidate sentences were classified (90% coverage) to estimate per-family precision, which scales each keyword rate into a <em>confirmed-analogy</em> rate. Rates are per 100,000 words, computed within each stream so unequal corpora stay comparable.</p></div>
+          <div><h3>The limits</h3><p>The community layer is quantitative; the country layer is qualitative (native-language counting not yet run; Chinese social and non-DE/FR Europe were inaccessible). The critical-camp corpus is small (0.18M words), so its <em>pattern</em> is firmer than its <em>levels</em>. Submerged verbs are raw density, not adjudicated. Safety and EA outlets share funding ties and are not fully independent voices. Figures are estimates carrying real uncertainty, the patterns are the finding, not the decimals.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SOURCES -->
+    <section class="section">
+      <div class="container">
+        <div class="prose">
+          <p class="eyebrow">Sources · Cited &amp; sampled</p>
+          <h2>Sources</h2>
+        </div>
+        <div class="aw-src">
+          <div class="aw-srcgroup">
+            <h3>Analytical frame</h3>
+            <ul>
+              <li>Yuen Foong Khong, <em>Analogies at War</em> (Princeton, 1992) · George Lakoff &amp; Mark Johnson, <em>Metaphors We Live By</em> (1980) · Richard Neustadt &amp; Ernest May, <em>Thinking in Time</em> (1986)</li>
+              <li><a href="https://law-ai.org/ai-policy-metaphors/">Matthijs Maas, “AI is Like… A Literature Review of AI Metaphors” (2023)</a></li>
+              <li><a href="https://arxiv.org/abs/2603.17192">Daniel Stone, “Narrative Frames: Analysing Metaphors in AI” (2026)</a></li>
+              <li><a href="https://arxiv.org/abs/2510.21203">Sophia Hatz, “The Nuclear Analogy in AI Governance Research” (2025)</a></li>
+            </ul>
+          </div>
+          <div class="aw-srcgroup">
+            <h3>Signature quotes</h3>
+            <ul>
+              <li><a href="https://www.cnbc.com/2018/02/01/google-ceo-sundar-pichai-ai-is-more-important-than-fire-electricity.html">Pichai, “more profound than fire or electricity”</a></li>
+              <li><a href="https://www.nytimes.com/2023/05/30/technology/shoggoth-meme-ai.html">The shoggoth meme (Roose, NYT)</a></li>
+              <li><a href="https://mastersofscale.com/is-ai-a-new-species-microsofts-mustafa-suleyman-thinks-so/">Suleyman, “a new digital species”</a></li>
+              <li><a href="https://arxiv.org/abs/2503.05628">Hendrycks, Schmidt, Wang, “Mutual Assured AI Malfunction”</a></li>
+              <li><a href="https://darioamodei.com/essay/machines-of-loving-grace">Amodei, “a country of geniuses in a datacenter”</a></li>
+              <li><a href="https://www.newyorker.com/tech/annals-of-technology/chatgpt-is-a-blurry-jpeg-of-the-web">Chiang, “a blurry JPEG of the web”</a></li>
+            </ul>
+          </div>
+          <div class="aw-srcgroup">
+            <h3>Polities</h3>
+            <ul>
+              <li><a href="https://www.gov.cn/zhengce/content/2017-07/20/content_5211996.htm">State Council, New Generation AI Development Plan (2017)</a></li>
+              <li><a href="https://www.news.cn/politics/leaders/20260717/c028d5dec8564a3c9d30f23499821892/c.html">Xi Jinping, WAIC 2026 keynote (Xinhua)</a></li>
+              <li><a href="https://www.niti.gov.in/sites/default/files/2023-03/National-Strategy-for-Artificial-Intelligence.pdf">NITI Aayog, National Strategy for AI, #AIForAll (2018)</a></li>
+              <li><a href="https://www.enseignementsup-recherche.gouv.fr/fr/rapport-de-cedric-villani-donner-un-sens-l-intelligence-artificielle-ia-49194">Villani, Donner un sens à l’IA (2018)</a></li>
+            </ul>
+          </div>
+          <div class="aw-srcgroup">
+            <h3>Corpus (community layer)</h3>
+            <ul>
+              <li><a href="https://www.lesswrong.com/">LessWrong</a> · <a href="https://www.alignmentforum.org/">Alignment Forum</a> · <a href="https://forum.effectivealtruism.org/">EA Forum</a></li>
+              <li><a href="https://thezvi.substack.com/">Don’t Worry About the Vase</a> · <a href="https://www.astralcodexten.com/">Astral Codex Ten</a> · <a href="https://www.interconnects.ai/">Interconnects</a> · <a href="https://www.aisnakeoil.com/">AI Snake Oil</a> · <a href="https://garymarcus.substack.com/">Gary Marcus</a></li>
+              <li><a href="https://importai.substack.com/">Import AI</a> · <a href="https://www.oneusefulthing.org/">One Useful Thing</a> · <a href="https://www.transformernews.ai/">Transformer</a> · <a href="https://www.latent.space/">Latent Space</a></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="section section--soft">
+      <div class="container" style="text-align:center;">
+        <h2>Where this comes from</h2>
+        <p class="lede" style="margin-inline:auto;max-width:44ch;">
+          The AI Analogy War is a research piece for Generative Futures, on the political economy of AI,
+          and how to think clearly about it. New essays and interviews, written to be understood.
+        </p>
+        <div class="hero__actions" style="justify-content:center;margin-top:1.5rem;">
+          <a class="btn btn-dark" href={PLATFORMS.substack.url} rel="noopener" target="_blank">Subscribe free</a>
+          <a class="btn btn-ghost" href="/start-here">Start here →</a>
+        </div>
+        <div style="margin-top:2rem;"><PlatformLinks primaryOnly={true} /></div>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  /* Page-level: eyebrows in sentence case, not caps. */
+  .eyebrow { text-transform: none; letter-spacing: 0.02em; }
+  .awar {
+    --mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  }
+  .aw-sr {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+
+  /* masthead */
+  .aw-hero {
+    padding: 2.5rem 0 2.5rem;
+    background-color: var(--paper);
+    background-image: var(--grid-bg);
+    background-size: 24px 24px;
+    border-bottom: 1px solid var(--ink);
+  }
+  .aw-hero h1 { max-width: 15ch; margin: 0.35rem 0 0; }
+  .aw-hero .lede { max-width: 54ch; margin-top: 1.1rem; }
+  .aw-meta {
+    list-style: none; padding: 0; margin: 1.6rem 0 0;
+    display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem;
+    font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.03em; color: var(--muted);
+  }
+  .aw-meta li { white-space: nowrap; }
+  .aw-tldr { margin-top: 2rem; }
+  .aw-tldr h2 { margin: 0 0 0.6rem; font-size: 1.05rem; letter-spacing: 0.02em; color: var(--muted); }
+  .aw-tldr p { margin: 0; color: var(--ink); }
+
+  /* premise triad */
+  .aw-triad {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
+    background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-top: 1.75rem;
+  }
+  .aw-cell { background: #fff; padding: 1.4rem 1.3rem; }
+  .aw-cell .aw-who { font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.02em; color: var(--accent); margin: 0 0 0.4rem; }
+  .aw-cell h3 { margin: 0 0 0.5rem; }
+  .aw-cell p { margin: 0; color: var(--ink-soft); font-size: 0.97rem; }
+  @media (max-width: 760px) { .aw-triad { grid-template-columns: 1fr; } }
+
+  /* exhibits */
+  .aw-exhibit { margin: 2rem 0 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--shadow-sm); overflow: hidden; }
+  .aw-exhibit--pad .aw-bars { padding: 1.3rem; }
+  .aw-exhibit figcaption { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; padding: 0.9rem 1.1rem; border-bottom: 1px solid var(--line); }
+  .aw-lbl { font-family: var(--mono); font-size: 0.74rem; letter-spacing: 0.02em; color: var(--ink-soft); }
+  .aw-unit { font-family: var(--mono); font-size: 0.72rem; color: var(--muted); }
+  .aw-mark { color: var(--amber); }
+  .aw-scroll { overflow-x: auto; padding: 1.1rem; }
+  .aw-axis { display: flex; justify-content: space-between; padding: 0 1.1rem 0.9rem; font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.02em; color: var(--muted); }
+
+  /* heatmap */
+  table.aw-heat { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 640px; }
+  .aw-heat th { font-weight: 400; vertical-align: bottom; }
+  .aw-heat thead th.aw-fam { font-family: var(--mono); font-size: 0.74rem; line-height: 1.15; color: var(--ink); text-align: center; padding: 0.3rem 0.2rem 0.5rem; }
+  .aw-heat thead th.aw-fam span { display: block; font-size: 0.63rem; color: var(--muted); margin-top: 0.15rem; }
+  .aw-heat thead th.aw-corner { text-align: left; font-family: var(--mono); font-size: 0.68rem; color: var(--muted); letter-spacing: 0.03em; }
+  .aw-heat tbody th.aw-row { text-align: left; padding: 0.2rem 0.85rem 0.2rem 0.1rem; white-space: nowrap; }
+  .aw-rname { display: block; font-weight: 700; font-size: 0.95rem; color: var(--ink); letter-spacing: -0.01em; }
+  .aw-rsrc { display: block; font-family: var(--mono); font-size: 0.64rem; color: var(--muted); margin-top: 0.1rem; }
+  td.aw-c { text-align: center; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 0.86rem; padding: 0.6rem 0.2rem; min-width: 62px; border-radius: 4px; position: relative; }
+  td.aw-c--max { box-shadow: inset 0 0 0 2px var(--amber); }
+  td.aw-c--max::after { content: '▍'; position: absolute; top: 1px; right: 3px; font-size: 0.58rem; color: var(--amber); }
+
+  /* precision bars */
+  .aw-bars { display: flex; flex-direction: column; gap: 0.55rem; min-width: 380px; }
+  .aw-bar-row { display: grid; grid-template-columns: 8rem 1fr 3rem; align-items: center; gap: 0.9rem; }
+  .aw-blab { font-family: var(--mono); font-size: 0.8rem; color: var(--ink); }
+  .aw-track { height: 16px; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+  .aw-fill { display: block; height: 100%; background: var(--accent); }
+  .aw-bval { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 0.82rem; text-align: right; color: var(--ink-soft); }
+
+  /* submerged stat */
+  .aw-stat { display: grid; grid-template-columns: 1.05fr 1fr; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin: 1.8rem 0; }
+  .aw-stat > div { background: #fff; padding: 1.6rem 1.4rem; }
+  .aw-bignum { font-family: var(--mono); font-weight: 700; font-size: clamp(2.4rem, 6vw, 3.6rem); line-height: 1; color: var(--navy); letter-spacing: -0.02em; }
+  .aw-bignum span { display: block; font-family: var(--font-sans); font-size: 1rem; font-weight: 400; color: var(--muted); margin-top: 0.5rem; line-height: 1.4; }
+  .aw-scale { display: flex; flex-direction: column; gap: 0.6rem; justify-content: center; }
+  .aw-sv { display: grid; grid-template-columns: 7rem 1fr; align-items: center; gap: 0.7rem; font-family: var(--mono); font-size: 0.72rem; color: var(--ink-soft); }
+  .aw-svt { height: 14px; background: var(--bg-soft); border: 1px solid var(--line); border-radius: 3px; overflow: hidden; }
+  .aw-svf { display: block; height: 100%; }
+  .aw-sv--note { color: var(--muted); }
+  @media (max-width: 640px) { .aw-stat { grid-template-columns: 1fr; } }
+
+  /* nations */
+  .aw-arsenal { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; margin-top: 1.75rem; }
+  .aw-nation { border: 1px solid var(--line); border-top: 3px solid var(--muted); border-radius: var(--radius); background: #fff; padding: 1.4rem 1.35rem; box-shadow: var(--shadow-sm); }
+  .aw-nation--west { border-top-color: var(--navy); }
+  .aw-nation--china { border-top-color: var(--amber); }
+  .aw-nation--india { border-top-color: #1d7a46; }
+  .aw-nation--eu { border-top-color: var(--accent); }
+  .aw-flag { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.02em; color: var(--muted); }
+  .aw-nation h3 { margin: 0.5rem 0 0.3rem; }
+  .aw-tag { color: var(--ink-soft); font-size: 0.95rem; margin: 0 0 1.1rem; }
+  .aw-frames { display: flex; flex-direction: column; gap: 0.85rem; }
+  .aw-native { display: block; font-family: var(--font-serif); font-size: 1.1rem; font-weight: 600; color: var(--ink); line-height: 1.35; }
+  .aw-gloss { display: block; font-size: 0.9rem; color: var(--ink-soft); line-height: 1.4; }
+  .aw-fsrc { display: block; font-family: var(--mono); font-size: 0.66rem; color: var(--muted); margin-top: 0.15rem; }
+  .aw-fsrc a { color: var(--muted); text-decoration: underline; text-underline-offset: 0.15em; }
+  .aw-fsrc a:hover { color: var(--accent); }
+  @media (max-width: 760px) { .aw-arsenal { grid-template-columns: 1fr; } }
+
+  /* dossier */
+  .aw-dossier { display: flex; flex-direction: column; gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin-top: 1.75rem; }
+  .aw-file { background: #fff; padding: 1.35rem 1.4rem; display: grid; grid-template-columns: 11rem 1fr; gap: 1.3rem; }
+  .aw-fname { font-family: var(--font-serif); font-weight: 700; font-size: 1.2rem; color: var(--ink); }
+  .aw-fex { display: block; font-family: var(--mono); font-size: 0.68rem; color: var(--muted); margin-top: 0.25rem; }
+  .aw-fprec { display: block; font-family: var(--mono); font-size: 0.68rem; color: var(--accent); margin-top: 0.5rem; }
+  .aw-lh-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1.4rem; margin-bottom: 0.6rem; }
+  .aw-h { display: block; font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.02em; margin-bottom: 0.25rem; }
+  .aw-lh--illum .aw-h { color: #1d7a46; }
+  .aw-lh--hide .aw-h { color: var(--amber); }
+  .aw-lh p { margin: 0; font-size: 0.93rem; line-height: 1.45; color: var(--ink-soft); }
+  .aw-verdict { font-size: 0.94rem; line-height: 1.5; color: var(--ink-soft); margin: 0.35rem 0 0; padding-top: 0.55rem; border-top: 1px dashed var(--line); }
+  .aw-pk { font-family: var(--mono); font-size: 0.64rem; letter-spacing: 0.02em; color: var(--muted); margin-right: 0.5rem; }
+  .aw-verdict--tell .aw-pk { color: var(--amber); }
+  @media (max-width: 720px) { .aw-file { grid-template-columns: 1fr; gap: 0.8rem; } .aw-lh-grid { grid-template-columns: 1fr; } }
+
+  /* verdict list */
+  .aw-verdict-list { list-style: none; counter-reset: v; padding: 0; margin: 1.6rem 0; display: flex; flex-direction: column; gap: 1.2rem; }
+  .aw-verdict-list li { counter-increment: v; display: grid; grid-template-columns: 2.4rem 1fr; gap: 1rem; }
+  .aw-verdict-list li::before { content: counter(v, decimal-leading-zero); font-family: var(--mono); font-weight: 700; font-size: 1.05rem; color: var(--accent); padding-top: 0.15rem; }
+  .aw-verdict-list h3 { margin: 0 0 0.3rem; }
+  .aw-verdict-list p { margin: 0; color: var(--ink-soft); }
+
+  /* method + sources */
+  .aw-method { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem 2.2rem; margin-top: 1.5rem; }
+  .aw-method h3 { font-family: var(--mono); font-size: 0.78rem; letter-spacing: 0.02em; color: var(--accent); margin: 0 0 0.4rem; }
+  .aw-method p { margin: 0; color: var(--ink-soft); font-size: 0.96rem; }
+  @media (max-width: 720px) { .aw-method { grid-template-columns: 1fr; } }
+
+  .aw-src { display: grid; grid-template-columns: 1fr 1fr; gap: 1.75rem 2.2rem; margin-top: 1.5rem; }
+  .aw-srcgroup h3 { font-size: 0.78rem; font-family: var(--mono); letter-spacing: 0.02em; color: var(--ink-soft); margin: 0 0 0.6rem; padding-bottom: 0.35rem; border-bottom: 1px solid var(--line); }
+  .aw-srcgroup ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.92rem; line-height: 1.4; color: var(--ink-soft); }
+  @media (max-width: 720px) { .aw-src { grid-template-columns: 1fr; } }
+
+  /* quote styling within this page */
+  .awar blockquote { margin: 1.5rem 0; padding: 0.3rem 0 0.3rem 1.2rem; border-left: 3px solid var(--amber); font-style: italic; color: var(--ink); }
+  .awar blockquote cite { display: block; margin-top: 0.5rem; font-style: normal; font-size: 0.82rem; color: var(--muted); font-family: var(--mono); letter-spacing: 0.01em; }
+
+  /* bomb & dynamo */
+  .aw-contrast { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; margin: 1.75rem 0 1.5rem; }
+  .aw-side { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 1.4rem; }
+  .aw-side--us { border-top: 3px solid #9a2f2f; }
+  .aw-side--cn { border-top: 3px solid var(--amber); }
+  .aw-side-h { display: block; font-family: var(--font-mono); font-size: 0.82rem; color: var(--ink-soft); margin-bottom: 0.85rem; }
+  .aw-side-h b { color: var(--ink); }
+  .aw-side ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.85rem; }
+  .aw-side li { font-size: 0.95rem; line-height: 1.5; color: var(--ink-soft); }
+  .aw-side li b { color: var(--ink); }
+  .aw-s { display: block; font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted); margin-top: 0.2rem; }
+  @media (max-width: 760px) { .aw-contrast { grid-template-columns: 1fr; } }
+
+  .aw-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin: 0 0 1.5rem; }
+  .aw-fact { background: #fff; padding: 1.3rem; }
+  .aw-fnum { display: block; font-family: var(--font-mono); font-weight: 700; font-size: 1.9rem; color: var(--navy); letter-spacing: -0.01em; margin-bottom: 0.5rem; }
+  .aw-fact p { margin: 0; font-size: 0.92rem; line-height: 1.5; color: var(--ink-soft); }
+  .aw-fact p b { color: var(--ink); }
+  @media (max-width: 760px) { .aw-facts { grid-template-columns: 1fr; } }
+
+  /* temporal timeline */
+  .aw-timeline { list-style: none; margin: 1.75rem 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+  .aw-timeline li { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 1.35rem 1.3rem 1.2rem; position: relative; }
+  .aw-timeline li::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--amber)); border-radius: var(--radius) var(--radius) 0 0; opacity: 0.65; }
+  .aw-t-era { font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.04em; color: var(--accent); font-weight: 600; }
+  .aw-timeline h3 { margin: 0.35rem 0 0.4rem; }
+  .aw-timeline p { margin: 0 0 0.7rem; font-size: 0.93rem; color: var(--ink-soft); }
+  .aw-timeline p b { color: var(--ink); }
+  .aw-t-lic { display: block; font-size: 0.78rem; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 0.6rem; }
+  @media (max-width: 760px) { .aw-timeline { grid-template-columns: 1fr; } }
+
+  /* audience switching */
+  .aw-audience { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; margin: 1.75rem 0 1.5rem; }
+  .aw-aud { background: #fff; padding: 1.2rem 1.1rem; }
+  .aw-aud-to { font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.02em; color: var(--muted); }
+  .aw-aud h3 { margin: 0.35rem 0 0.35rem; font-size: 1.05rem; }
+  .aw-aud p { margin: 0; font-size: 0.88rem; color: var(--ink-soft); }
+  @media (max-width: 860px) { .aw-audience { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 520px) { .aw-audience { grid-template-columns: 1fr; } }
+</style>

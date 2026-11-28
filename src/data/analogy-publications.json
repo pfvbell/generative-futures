@@ -1,0 +1,204 @@
+{
+ "publications": [
+  {
+   "label": "Alignment Forum",
+   "community": "Rationalist",
+   "url": "https://www.alignmentforum.org/",
+   "docs": 863,
+   "words": 2893211,
+   "rates": {
+    "Creature": 3.26,
+    "Weapon": 1.76,
+    "Organism": 1.91,
+    "Infrastructure": 0.8,
+    "Tool": 0.51,
+    "Deflation": 1.29
+   },
+   "top": "Creature"
+  },
+  {
+   "label": "LessWrong",
+   "community": "Rationalist",
+   "url": "https://www.lesswrong.com/",
+   "docs": 914,
+   "words": 2271229,
+   "rates": {
+    "Creature": 4.71,
+    "Weapon": 2.96,
+    "Organism": 2.27,
+    "Infrastructure": 0.89,
+    "Tool": 0.25,
+    "Deflation": 2.97
+   },
+   "top": "Creature"
+  },
+  {
+   "label": "EA Forum",
+   "community": "EA / safety",
+   "url": "https://forum.effectivealtruism.org/",
+   "docs": 655,
+   "words": 1294298,
+   "rates": {
+    "Creature": 0.84,
+    "Weapon": 5.19,
+    "Organism": 2.28,
+    "Infrastructure": 2.16,
+    "Tool": 0.26,
+    "Deflation": 1.17
+   },
+   "top": "Weapon"
+  },
+  {
+   "label": "Don't Worry About the Vase",
+   "community": "Rationalist",
+   "url": "https://thezvi.substack.com/",
+   "docs": 120,
+   "words": 974855,
+   "rates": {
+    "Creature": 2.13,
+    "Weapon": 3.3,
+    "Organism": 0.65,
+    "Infrastructure": 1.04,
+    "Tool": 0.42,
+    "Deflation": 3.77
+   },
+   "top": "Deflation"
+  },
+  {
+   "label": "Latent Space",
+   "community": "Dev / builder",
+   "url": "https://www.latent.space/",
+   "docs": 120,
+   "words": 809973,
+   "rates": {
+    "Creature": 0.61,
+    "Weapon": 0.87,
+    "Organism": 0.3,
+    "Infrastructure": 0.12,
+    "Tool": 0.47,
+    "Deflation": 1.56
+   },
+   "top": "Deflation"
+  },
+  {
+   "label": "Import AI",
+   "community": "Industry / policy",
+   "url": "https://importai.substack.com/",
+   "docs": 120,
+   "words": 340942,
+   "rates": {
+    "Creature": 2.72,
+    "Weapon": 4.21,
+    "Organism": 2.29,
+    "Infrastructure": 1.41,
+    "Tool": 0.18,
+    "Deflation": 1.26
+   },
+   "top": "Weapon"
+  },
+  {
+   "label": "Interconnects",
+   "community": "ML industry",
+   "url": "https://www.interconnects.ai/",
+   "docs": 120,
+   "words": 307264,
+   "rates": {
+    "Creature": 0.53,
+    "Weapon": 1.23,
+    "Organism": 0.05,
+    "Infrastructure": 0.0,
+    "Tool": 0.32,
+    "Deflation": 1.88
+   },
+   "top": "Deflation"
+  },
+  {
+   "label": "Astral Codex Ten",
+   "community": "Rationalist",
+   "url": "https://www.astralcodexten.com/",
+   "docs": 120,
+   "words": 272056,
+   "rates": {
+    "Creature": 4.01,
+    "Weapon": 3.51,
+    "Organism": 1.35,
+    "Infrastructure": 0.71,
+    "Tool": 0.08,
+    "Deflation": 2.39
+   },
+   "top": "Creature"
+  },
+  {
+   "label": "Transformer",
+   "community": "Policy",
+   "url": "https://www.transformernews.ai/",
+   "docs": 120,
+   "words": 237749,
+   "rates": {
+    "Creature": 3.9,
+    "Weapon": 4.87,
+    "Organism": 1.54,
+    "Infrastructure": 6.48,
+    "Tool": 0.6,
+    "Deflation": 3.67
+   },
+   "top": "Infrastructure"
+  },
+  {
+   "label": "One Useful Thing",
+   "community": "Practitioner",
+   "url": "https://www.oneusefulthing.org/",
+   "docs": 120,
+   "words": 222477,
+   "rates": {
+    "Creature": 3.43,
+    "Weapon": 0.68,
+    "Organism": 0.0,
+    "Infrastructure": 3.9,
+    "Tool": 1.74,
+    "Deflation": 1.77
+   },
+   "top": "Infrastructure"
+  },
+  {
+   "label": "AI Snake Oil",
+   "community": "Critical",
+   "url": "https://www.aisnakeoil.com/",
+   "docs": 23,
+   "words": 108841,
+   "rates": {
+    "Creature": 0.0,
+    "Weapon": 19.42,
+    "Organism": 0.0,
+    "Infrastructure": 13.27,
+    "Tool": 0.65,
+    "Deflation": 15.01
+   },
+   "top": "Weapon"
+  },
+  {
+   "label": "Gary Marcus",
+   "community": "Critical",
+   "url": "https://garymarcus.substack.com/",
+   "docs": 120,
+   "words": 69579,
+   "rates": {
+    "Creature": 0.0,
+    "Weapon": 2.89,
+    "Organism": 0.23,
+    "Infrastructure": 0.69,
+    "Tool": 0.16,
+    "Deflation": 11.3
+   },
+   "top": "Deflation"
+  }
+ ],
+ "families": [
+  "Creature",
+  "Weapon",
+  "Organism",
+  "Infrastructure",
+  "Tool",
+  "Deflation"
+ ]
+}

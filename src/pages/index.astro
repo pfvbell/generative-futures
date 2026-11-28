@@ -1,46 +1,66 @@
 ---
+/**
+ * Homepage, "Forking Paths".
+ *
+ * Copy rule: every sentence here is quoted from Phil's writing, mostly
+ * "What are Generative Futures?" (29 Jan 2026), or is a real post title or
+ * Substack subtitle. Only interface labels (buttons, section names) are ours.
+ */
 import { getCollection } from 'astro:content';
 import BaseLayout from '../layouts/BaseLayout.astro';
-import PostCard from '../components/PostCard.astro';
-import PlatformLinks from '../components/PlatformLinks.astro';
-import LatestFromSubstack from '../components/LatestFromSubstack.astro';
+import ForkDiagram from '../components/ForkDiagram.astro';
 import FAQ from '../components/FAQ.astro';
+import LatestLog from '../components/LatestLog.astro';
 import { SITE, PLATFORMS } from '../site.config';
-import { TOPICS } from '../data/topics';
 import { faqSchema } from '../lib/schema';
 
-const allPosts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
-  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
-);
-const latest = allPosts.slice(0, 6);
+const allPosts = await getCollection('posts', ({ data }) => !data.draft);
+const bySlug = new Map(allPosts.map((p) => [p.id, p]));
+const manifesto = bySlug.get('what-are-generative-futures');
+const manifestoUrl = manifesto?.data.substackUrl ?? PLATFORMS.substack.url;
 
-// "Where to start", the cornerstone pieces Phil recommends.
-const startSlugs = [
-  'why-we-dont-understand-ai-models',
-  'why-ai-cant-learn-on-the-job',
-  'why-poetry-breaks-ai',
-  'is-china-really-racing-for-agi-with',
-];
-const starters = startSlugs
-  .map((s) => allPosts.find((p) => p.id === s))
-  .filter(Boolean) as typeof allPosts;
+// "Where to start", exactly as the essay lists them.
+const starters = [
+  {
+    slug: 'why-we-dont-understand-ai-models',
+    title: 'Why we don’t understand AI models yet',
+    blurb: 'A conversation with Lee Sharkey on mechanistic interpretability',
+  },
+  {
+    slug: 'why-ai-cant-learn-on-the-job',
+    title: 'Why AI can’t learn on the job',
+    blurb: 'On the continual learning problem and why it matters',
+  },
+  {
+    slug: 'why-poetry-breaks-ai',
+    title: 'Why poetry breaks AI',
+    blurb: 'On the literature blindspot in AI research',
+  },
+  {
+    slug: 'is-china-really-racing-for-agi-with',
+    title: 'Is China really racing for AGI?',
+    blurb: 'A conversation with Seán Ó hÉigeartaigh',
+  },
+]
+  .map((s) => ({ ...s, post: bySlug.get(s.slug) }))
+  .filter((s) => s.post);
 
-// Publication-level FAQ, high-value for AEO / AI answer engines.
+// Publication FAQ (also emitted as FAQPage JSON-LD). Answers quote the essay.
 const faqs = [
   {
     question: 'What is Generative Futures?',
     answer:
-      'Generative Futures is a publication by Phil Bell on the political economy of AI. It explores how democratic societies can steer AI and emerging technologies toward a progressive future, rather than treating their effects as inevitable. It publishes essays and podcast interviews with researchers at the frontier of AI and AI safety.',
+      'Generative Futures is a project dedicated to steering AI toward a progressive future. Technologies are malleable. The way technologies are used and their impact is not inevitable, but the product of a negotiation between the people who use them, institutions and the affordances of the technology itself.',
   },
   {
-    question: 'What does "generative futures" mean?',
+    question: 'Why the name “Generative Futures”?',
     answer:
-      'The name rejects two traps: technological inevitability (believing AI’s effects are unavoidable) and nostalgia (simply rejecting new technology). Technologies are malleable, their impact is the product of negotiation between people, institutions, and the technology itself, so many different futures can be generated.',
+      'We have chosen the name ‘Generative Futures’ because we are currently trapped in a debate between technological Inevitability (the belief that the effects of AI and emerging technologies are inevitable) and Nostalgia (the desire to simply reject them).',
   },
   {
-    question: 'Who writes Generative Futures?',
+    question: 'Why explain how AI works?',
     answer:
-      'Phil Bell writes and hosts Generative Futures. He interviews AI researchers, economists, and political theorists, and writes plain-language explainers that make the technical AI debate legible to non-specialists.',
+      'We think there is a risk the technical AI conversation is also too narrow and the barrier to entry is too high. AI is political, and keeping political discussions of AI’s technicalities reserved to a small group in the Bay Area is not good for anyone.',
   },
   {
     question: 'Where can I read, watch, or listen to Generative Futures?',
@@ -48,145 +68,155 @@ const faqs = [
       'Essays are published on Substack (genfutures.substack.com). Video interviews are on YouTube (@generativefutures). The podcast is on Spotify and Apple Podcasts. You can also subscribe via RSS.',
   },
 ];
+
+const arrow =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
 ---
 
-<BaseLayout
-  title={SITE.name}
-  description={SITE.description}
-  path="/"
-  schema={faqSchema(faqs)}
->
-  <!-- HERO -->
-  <section class="hero">
-    <div class="container">
-      <p class="eyebrow">The political economy of AI</p>
-      <h1>Building progressive technological futures.</h1>
-      <p class="lede">
-        AI is not inevitable. {SITE.name} explores how democratic societies can
-        steer technology, not be steered by it. Essays and podcasts with the
-        researchers shaping AI and its alternatives, written to be understood
-        without a technical background.
-      </p>
-      <div class="hero__actions">
-        <a class="btn btn-dark" href={PLATFORMS.substack.url} rel="noopener" target="_blank">
-          Subscribe on Substack
-        </a>
-        <a class="btn btn-ghost" href="/start-here">Start here →</a>
+<BaseLayout title={SITE.name} description={SITE.description} path="/" schema={faqSchema(faqs)}>
+  <section class="home-hero">
+    <div class="container home-hero__inner">
+      <div class="home-hero__text">
+        <p class="eyebrow">Escaping techno-determinism</p>
+        <h1>{SITE.tagline}</h1>
+        <p class="lede">
+          The way technologies are used and their impact is not inevitable, but the
+          product of a negotiation between the people who use them, institutions and
+          the affordances of the technology itself.
+        </p>
+        <div class="hero__actions">
+          <a class="btn btn-primary" href={PLATFORMS.substack.url} rel="noopener" target="_blank">
+            Subscribe for free
+          </a>
+          <a class="btn btn-ghost" href="/start-here">Where to start <Fragment set:html={arrow} /></a>
+        </div>
       </div>
-
-      <div style="margin-top:2rem;">
-        <PlatformLinks primaryOnly={true} />
-      </div>
+      <ForkDiagram />
     </div>
   </section>
 
-  <!-- MISSION -->
-  <section class="section">
-    <div class="container">
-      <div class="prose">
-        <p class="eyebrow">The idea</p>
-        <h2>Escaping techno-determinism</h2>
-        <p class="lede" style="color:var(--ink);">
-          We are trapped between two bad options: the belief that AI’s effects
-          are inevitable, and the urge to simply reject it.
-        </p>
-        <p>
-          Almost every technology in history involved a careful, uncertain
-          negotiation that could have turned out differently, and still could.
-          Radio spread both democracy and Nazism. The dominant path of AI was
-          contingent on cheap capital, GPUs, and cheap energy. Generative Futures
-          digs into that contingency to show how malleable the future really is, and tries to articulate a positive vision for what we want from it.
-        </p>
-        <p>
-          <a href="/about">Read the full mission →</a>
-        </p>
-      </div>
+  <section class="container keys" aria-label="Key pages">
+    <div class="keys__primary">
+      <a class="key key--feature" href="/national-accounts">
+        <span class="key__top">
+          <span class="key__label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M6 17v-6M11 17V5M16 17V9M21 17v-4"></path></svg>
+            dashboard
+          </span>
+          <span class="key__arrow" set:html={arrow} />
+        </span>
+        <span class="key__title">The New National Accounts</span>
+      </a>
+      <a class="key key--feature" href="/analogy-war">
+        <span class="key__top">
+          <span class="key__label">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h8M10 12c4 0 5-7 12-7M10 12h12M10 12c4 0 5 7 12 7"></path></svg>
+            corpus study
+          </span>
+          <span class="key__arrow" set:html={arrow} />
+        </span>
+        <span class="key__title">The AI Analogy War</span>
+      </a>
+    </div>
+    <div class="keys__secondary">
+      <a class="key" href="/start-here">
+        <span class="key__top"><span>reading list</span><span class="key__arrow" set:html={arrow} /></span>
+        <span class="key__title">Where to start</span>
+      </a>
+      <a class="key" href="/posts">
+        <span class="key__top"><span>archive</span><span class="key__arrow" set:html={arrow} /></span>
+        <span class="key__title">Essays &amp; podcasts</span>
+      </a>
+      <a class="key" href="/podcast">
+        <span class="key__top"><span>YouTube, Spotify, Apple</span><span class="key__arrow" set:html={arrow} /></span>
+        <span class="key__title">Podcast</span>
+      </a>
+      <a class="key" href="#get-involved">
+        <span class="key__top"><span>reading group</span><span class="key__arrow" set:html={arrow} /></span>
+        <span class="key__title">Get involved</span>
+      </a>
     </div>
   </section>
 
-  <!-- START HERE -->
+  <section class="quote-band" aria-label="Joseph Weizenbaum on inevitability">
+    <figure>
+      <blockquote>
+        ‘The myth of technological and political and social inevitability is a
+        powerful tranquilizer of the conscience. Its service is to remove
+        responsibility from the shoulders of everyone who truly believes in it.
+        <mark>But, in fact, there are actors!</mark>’
+      </blockquote>
+      <figcaption>Joseph Weizenbaum</figcaption>
+    </figure>
+  </section>
+
   {
     starters.length > 0 && (
-      <section class="section section--soft">
+      <section class="section">
         <div class="container">
-          <div class="section__head">
-            <p class="eyebrow">Where to start</p>
-            <h2>Four pieces to begin with</h2>
+          <div class="section__bar">
+            <h2>Where to start</h2>
+            <a class="link-arrow" href="/start-here">
+              The full reading list <Fragment set:html={arrow} />
+            </a>
           </div>
-          <div class="card-grid">
-            {starters.map((post) => (
-              <PostCard post={post} />
+          <ol class="starts">
+            {starters.map((s, i) => (
+              <li>
+                <a href={`/posts/${s.slug}`}>
+                  <span class="starts__meta">
+                    {String(i + 1).padStart(2, '0')} · {s.post!.data.type === 'podcast' ? 'podcast' : 'essay'}
+                  </span>
+                  <span class="starts__title">{s.title}</span>
+                  <span class="starts__blurb">{s.blurb}</span>
+                </a>
+              </li>
             ))}
-          </div>
+          </ol>
         </div>
       </section>
     )
   }
 
-  <!-- LATEST -->
-  <section class="section">
+  <section class="section" style="padding-top:0;">
     <div class="container">
-      <div class="section__head">
-        <p class="eyebrow">Latest</p>
-        <h2>New essays &amp; podcasts</h2>
-      </div>
-      <div class="card-grid">
-        {latest.map((post) => <PostCard post={post} />)}
-      </div>
-      <p style="margin-top:1.5rem;">
-        <a class="btn btn-ghost" href="/posts">Browse all {allPosts.length} pieces →</a>
-      </p>
+      <LatestLog />
     </div>
   </section>
 
-  <!-- LATEST FROM SUBSTACK (live) -->
-  <LatestFromSubstack />
+  <section class="section" id="get-involved" style="padding-top:0;">
+    <div class="container">
+      <div class="section__bar">
+        <h2>Get involved</h2>
+      </div>
+      <div class="involve">
+        <div>
+          <h3>Subscribe</h3>
+          <p>Subscribe to receive new posts</p>
+          <a class="btn btn-primary" href={PLATFORMS.substack.url} rel="noopener" target="_blank">
+            Subscribe for free
+          </a>
+        </div>
+        <div>
+          <h3><a href={manifestoUrl} rel="noopener" target="_blank">Reading group</a></h3>
+          <p>Our reading group at Newspeak House in London</p>
+        </div>
+        <div>
+          <h3><a href={manifestoUrl} rel="noopener" target="_blank">Write with us</a></h3>
+          <p>We’re looking for contributors</p>
+        </div>
+        <div>
+          <h3><a href={manifestoUrl} rel="noopener" target="_blank">Collaborate</a></h3>
+          <p>Suggest a podcast guest or co-host an episode</p>
+        </div>
+      </div>
+    </div>
+  </section>
 
-  <!-- TOPICS -->
   <section class="section section--soft">
-    <div class="container">
-      <div class="section__head">
-        <p class="eyebrow">Explore by theme</p>
-        <h2>Topics</h2>
-      </div>
-      <div class="card-grid">
-        {
-          TOPICS.map((topic) => (
-            <article class="post-card">
-              <a href={`/topics/${topic.slug}`}>
-                <h3>{topic.title}</h3>
-                <p class="post-card__summary">{topic.intro}</p>
-                <span class="post-card__footer">Explore →</span>
-              </a>
-            </article>
-          ))
-        }
-      </div>
-    </div>
-  </section>
-
-  <!-- FAQ -->
-  <section class="section">
     <div class="container">
       <div class="prose">
         <FAQ faqs={faqs} heading="About Generative Futures" />
-      </div>
-    </div>
-  </section>
-
-  <!-- FINAL CTA -->
-  <section class="section section--soft">
-    <div class="container" style="text-align:center;">
-      <h2>Get involved</h2>
-      <p class="lede" style="margin-inline:auto;max-width:42ch;">
-        Subscribe for new essays and interviews, or join the reading group,
-        contribute, or suggest a podcast guest.
-      </p>
-      <div class="hero__actions" style="justify-content:center;margin-top:1.5rem;">
-        <a class="btn btn-dark" href={PLATFORMS.substack.url} rel="noopener" target="_blank">
-          Subscribe free
-        </a>
-        <a class="btn btn-ghost" href="/about">About the project</a>
       </div>
     </div>
   </section>

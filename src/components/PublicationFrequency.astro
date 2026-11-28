@@ -1,0 +1,78 @@
+---
+/**
+ * PublicationFrequency, a publication-level drill-down of the community heatmap.
+ * Confirmed-analogy rates per 100k words for each of 12 outlets. Static, computed
+ * at build time. Data: src/data/analogy-publications.json
+ */
+import data from '../data/analogy-publications.json';
+const pubs = data.publications as any[];
+const families = data.families as string[];
+
+const allRates = pubs.flatMap((p) => families.map((f) => p.rates[f] ?? 0));
+const MAXV = Math.max(...allRates, 1);
+const HEAT_LO = [237, 241, 246];
+const HEAT_HI = [11, 31, 58];
+const lerp = (a: number[], b: number[], t: number) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
+const lumin = (c: number[]) => {
+  const r = c.map((x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); });
+  return 0.2126 * r[0] + 0.7152 * r[1] + 0.0722 * r[2];
+};
+const heat = (v: number) => {
+  const t = Math.sqrt(v / MAXV);
+  const bg = lerp(HEAT_LO, HEAT_HI, t);
+  return { bg: `rgb(${bg[0]},${bg[1]},${bg[2]})`, fg: lumin(bg) > 0.45 ? '#14181f' : '#eef1f5' };
+};
+const fmt = (w: number) => (w >= 1e6 ? (w / 1e6).toFixed(1) + 'M' : Math.round(w / 1e3) + 'k');
+---
+
+<div class="pf">
+  <div class="pf-scroll">
+    <table class="pf-heat">
+      <caption class="pf-sr">Confirmed-analogy rate per 100,000 words, by publication</caption>
+      <thead>
+        <tr>
+          <th scope="col" class="pf-corner">Publication</th>
+          {families.map((f) => <th scope="col" class="pf-fam">{f}</th>)}
+        </tr>
+      </thead>
+      <tbody>
+        {pubs.map((p) => (
+          <tr>
+            <th scope="row" class="pf-row">
+              <a href={p.url} rel="noopener" target="_blank">{p.label}</a>
+              <span class="pf-sub">{p.community} · {fmt(p.words)} words</span>
+            </th>
+            {families.map((f) => {
+              const v = p.rates[f] ?? 0;
+              const h = heat(v);
+              const isTop = f === p.top && v > 0;
+              return (
+                <td class={isTop ? 'pf-c pf-c--top' : 'pf-c'} style={`background:${h.bg};color:${h.fg}`} title={`${p.label} · ${f}: ${v.toFixed(1)} / 100k words`}>{v.toFixed(1)}</td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="pf-note">Confirmed analogies per 100,000 words · <span class="pf-mark">▍</span> = each outlet’s dominant frame. Rows link to the source publication.</p>
+</div>
+
+<style>
+  .pf { margin: 1.5rem 0 1rem; }
+  .pf-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; padding: 1.1rem; }
+  table.pf-heat { border-collapse: separate; border-spacing: 3px; width: 100%; min-width: 620px; }
+  .pf-heat th { font-weight: 400; }
+  .pf-heat thead th.pf-fam { font-family: var(--font-mono); font-size: 0.73rem; color: var(--ink); text-align: center; padding: 0.2rem 0.2rem 0.55rem; vertical-align: bottom; }
+  .pf-heat thead th.pf-corner { text-align: left; font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted); }
+  .pf-heat tbody th.pf-row { text-align: left; padding: 0.2rem 0.85rem 0.2rem 0.1rem; white-space: nowrap; }
+  .pf-row a { font-weight: 600; font-size: 0.92rem; color: var(--ink); }
+  .pf-row a:hover { color: var(--accent); }
+  .pf-sub { display: block; font-family: var(--font-mono); font-size: 0.64rem; color: var(--muted); margin-top: 0.1rem; font-weight: 400; }
+  td.pf-c { text-align: center; font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 0.84rem; padding: 0.55rem 0.2rem; min-width: 58px; border-radius: 4px; position: relative; }
+  td.pf-c--top { box-shadow: inset 0 0 0 2px var(--amber); }
+  td.pf-c--top::after { content: '▍'; position: absolute; top: 1px; right: 3px; font-size: 0.56rem; color: var(--amber); }
+  .pf-note { font-size: 0.82rem; color: var(--muted); margin: 0.75rem 0 0; }
+  .pf-mark { color: var(--amber); }
+  .pf-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>

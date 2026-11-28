@@ -1,0 +1,145 @@
+---
+/**
+ * "Latest": the newest posts as a dated log.
+ *
+ * Built from the Substack feed at build time, so posts that don't have a page
+ * on this site yet still appear (linking out to Substack). Falls back to this
+ * site's own posts if the feed is unreachable. A small script then refreshes
+ * the list from /api/latest-posts.json, so new posts show up between deploys.
+ *
+ * Titles and subtitles are the real Substack ones.
+ */
+import { getCollection } from 'astro:content';
+import { fetchFeed, localPathsBySlug } from '../lib/substack';
+
+interface Props {
+  heading?: string;
+  count?: number;
+  /** Show the "Essays & podcasts" link beside the heading. */
+  archiveLink?: boolean;
+}
+const { heading = 'Latest', count = 5, archiveLink = true } = Astro.props;
+
+interface LatestItem {
+  title: string;
+  subtitle: string | null;
+  date: string | null;
+  type: string;
+  href: string;
+  url: string;
+  onSite: boolean;
+}
+
+const posts = (await getCollection('posts', ({ data }) => !data.draft)).sort(
+  (a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf(),
+);
+
+let items: LatestItem[] = [];
+try {
+  const onSite = localPathsBySlug(posts);
+  items = (await fetchFeed(count)).map((it) => {
+    const local = it.slug ? onSite.get(it.slug) : undefined;
+    return {
+      title: it.title,
+      subtitle: it.subtitle,
+      date: it.date,
+      type: it.type,
+      href: local ?? it.url,
+      url: it.url,
+      onSite: Boolean(local),
+    };
+  });
+} catch {
+  items = [];
+}
+if (items.length === 0) {
+  items = posts.slice(0, count).map((p) => ({
+    title: p.data.title,
+    subtitle: p.data.subtitle ?? null,
+    date: p.data.pubDate.toISOString(),
+    type: p.data.type,
+    href: `/posts/${p.id}`,
+    url: p.data.substackUrl,
+    onSite: true,
+  }));
+}
+const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '');
+---
+
+<div class="section__bar">
+  <h2>{heading}</h2>
+  {
+    archiveLink && (
+      <a class="link-arrow" href="/posts">
+        Essays &amp; podcasts
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+      </a>
+    )
+  }
+</div>
+<ul class="log" data-latest data-first={items[0]?.url ?? ''} data-count={count}>
+  {
+    items.map((it) => (
+      <li>
+        <a href={it.href} {...(it.onSite ? {} : { target: '_blank', rel: 'noopener' })}>
+          <span class="log__date">{day(it.date)}</span>
+          <span class="log__type">{it.type}</span>
+          <span class="log__body">
+            <span class="log__title">{it.title}</span>
+            {it.subtitle && <span class="log__sub">{it.subtitle}</span>}
+          </span>
+          {!it.onSite && <span class="log__where">on Substack</span>}
+        </a>
+      </li>
+    ))
+  }
+</ul>
+
+<script>
+  type Item = {
+    title: string;
+    subtitle: string | null;
+    url: string;
+    date: string | null;
+    type: string;
+    onSite: boolean;
+    localPath: string | null;
+  };
+  const span = (cls: string, text = '') => {
+    const el = document.createElement('span');
+    el.className = cls;
+    el.textContent = text;
+    return el;
+  };
+  const render = (it: Item) => {
+    const a = document.createElement('a');
+    a.href = it.onSite && it.localPath ? it.localPath : it.url;
+    if (!it.onSite) {
+      a.target = '_blank';
+      a.rel = 'noopener';
+    }
+    const body = span('log__body');
+    body.append(span('log__title', it.title));
+    if (it.subtitle) body.append(span('log__sub', it.subtitle));
+    a.append(span('log__date', it.date ? it.date.slice(0, 10) : ''), span('log__type', it.type), body);
+    if (!it.onSite) a.append(span('log__where', 'on Substack'));
+    const li = document.createElement('li');
+    li.append(a);
+    return li;
+  };
+  const lists = document.querySelectorAll<HTMLUListElement>('[data-latest]');
+  if (lists.length) {
+    fetch('/api/latest-posts.json', { headers: { Accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { ok?: boolean; items?: Item[] } | null) => {
+        const items = data?.ok ? data.items ?? [] : [];
+        if (!items.length) return;
+        lists.forEach((list) => {
+          if (items[0].url === list.dataset.first) return;
+          list.replaceChildren(...items.slice(0, Number(list.dataset.count) || 5).map(render));
+          list.dataset.first = items[0].url;
+        });
+      })
+      .catch(() => {});
+  }
+</script>

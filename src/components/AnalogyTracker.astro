@@ -1,0 +1,213 @@
+---
+/**
+ * AnalogyTracker, an interactive, filterable, clickable index of who compared
+ * AI to what, and why. Every entry renders in the DOM (SEO/AEO-visible) as a
+ * native <details>; the client script only filters. Data: src/data/analogies.json
+ * (built from the research dataset).
+ */
+import data from '../data/analogies.json';
+
+const entries = data.entries as any[];
+const facets = data.facets as any;
+
+// category → accent colour (semantic, reused from the tag palette)
+const catColour: Record<string, string> = {
+  'Transformative GPT': 'var(--accent)',
+  'Dangerous dual-use': 'var(--amber)',
+  'Geopolitical competition': '#b4451f',
+  Governance: '#1d7a46',
+  'Risk/catastrophe': '#9a2f2f',
+  'Labour disruption': '#6b4bc4',
+  'Epistemic/civilisational': '#0e7490',
+};
+const searchStr = (e: any) =>
+  [e.speaker, e.role, e.analogy, e.category, e.quote, e.purpose, e.country, e.source]
+    .join(' ')
+    .toLowerCase();
+---
+
+<div class="tk" data-total={entries.length}>
+  <div class="tk-controls">
+    <input
+      class="tk-search"
+      type="search"
+      id="tk-search"
+      placeholder="Search speaker, analogy, quote…"
+      aria-label="Search the analogy dataset"
+    />
+    <p class="tk-count"><span id="tk-visible">{entries.length}</span> of {entries.length} statements</p>
+  </div>
+
+  <div class="tk-filters">
+    <div class="tk-group" data-group="bloc">
+      <span class="tk-glabel">Bloc</span>
+      {facets.blocs.map((f: any) => (
+        <button class="tk-chip" data-group="bloc" data-value={f.name} type="button">{f.name} <b>{f.n}</b></button>
+      ))}
+    </div>
+    <div class="tk-group" data-group="type">
+      <span class="tk-glabel">Speaker</span>
+      {facets.speakerTypes.map((f: any) => (
+        <button class="tk-chip" data-group="type" data-value={f.name} type="button">{f.name} <b>{f.n}</b></button>
+      ))}
+    </div>
+    <div class="tk-group" data-group="cat">
+      <span class="tk-glabel">Analogy type</span>
+      {facets.categories.map((f: any) => (
+        <button class="tk-chip" data-group="cat" data-value={f.name} type="button">
+          <span class="tk-dot" style={`background:${catColour[f.name] ?? 'var(--muted)'}`}></span>{f.name} <b>{f.n}</b>
+        </button>
+      ))}
+    </div>
+    <button class="tk-reset" id="tk-reset" type="button" hidden>Clear filters ✕</button>
+  </div>
+
+  <ol class="tk-list" id="tk-list">
+    {entries.map((e) => (
+      <li>
+        <details
+          class="tk-item"
+          data-bloc={e.bloc}
+          data-type={e.speakerType}
+          data-cat={e.primaryCategory}
+          data-text={searchStr(e)}
+        >
+          <summary>
+            <span class="tk-analogy" style={`--c:${catColour[e.primaryCategory] ?? 'var(--muted)'}`}>{e.analogy}</span>
+            <span class="tk-who"><b>{e.speaker}</b><span class="tk-role">{e.role}</span></span>
+            <span class="tk-tags">
+              {e.year && <span class="tk-year">{e.year}</span>}
+              <span class="tk-bloc">{e.bloc}</span>
+            </span>
+          </summary>
+          <div class="tk-body">
+            {e.quote && <p class="tk-quote">{e.quote}</p>}
+            <dl class="tk-meta">
+              <div><dt>Analogy type</dt><dd><span class="tk-dot" style={`background:${catColour[e.primaryCategory] ?? 'var(--muted)'}`}></span>{e.category}</dd></div>
+              <div><dt>Purpose</dt><dd>{e.purpose}</dd></div>
+              <div><dt>Speaker</dt><dd>{e.speaker} · {e.speakerType} · {e.country}</dd></div>
+              <div><dt>Source</dt><dd>{e.source}</dd></div>
+            </dl>
+          </div>
+        </details>
+      </li>
+    ))}
+  </ol>
+  <p class="tk-empty" id="tk-empty" hidden>No statements match those filters. <button class="tk-reset-inline" id="tk-reset2" type="button">Clear filters</button></p>
+</div>
+
+<style>
+  .tk { --tk-line: var(--line); margin: 1.75rem 0 1rem; }
+  .tk-controls { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+  .tk-search {
+    flex: 1; min-width: 220px; max-width: 30rem; font: inherit; font-size: 0.95rem;
+    padding: 0.6rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius-sm);
+    background: #fff; color: var(--ink);
+  }
+  .tk-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .tk-count { margin: 0; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .tk-count span { color: var(--ink); font-weight: 600; }
+
+  .tk-filters { display: flex; flex-direction: column; gap: 0.55rem; padding: 1rem 1.1rem; background: var(--bg-soft); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 1.25rem; }
+  .tk-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+  .tk-glabel { font-size: 0.7rem; letter-spacing: 0.02em; color: var(--muted); font-weight: 700; width: 6.5rem; flex: none; }
+  .tk-chip {
+    font: inherit; font-size: 0.82rem; padding: 0.28rem 0.65rem; border-radius: 999px;
+    background: #fff; border: 1px solid var(--line); color: var(--ink-soft); cursor: pointer;
+    display: inline-flex; align-items: center; gap: 0.35rem; transition: border-color 0.12s, background 0.12s, color 0.12s;
+  }
+  .tk-chip:hover { border-color: #cfd4dd; }
+  .tk-chip b { color: var(--muted); font-weight: 600; font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+  .tk-chip[aria-pressed='true'] { background: var(--navy); border-color: var(--navy); color: #fff; }
+  .tk-chip[aria-pressed='true'] b { color: #b9c6db; }
+  .tk-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .tk-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
+  .tk-reset { align-self: flex-start; font: inherit; font-size: 0.8rem; background: none; border: none; color: var(--accent); cursor: pointer; padding: 0.1rem 0; }
+
+  .tk-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; }
+  .tk-list > li + li { border-top: 1px solid var(--line-soft); }
+  .tk-item[hidden] { display: none; }
+  .tk-item > summary {
+    display: grid; grid-template-columns: 15rem 1fr auto; gap: 0.5rem 1rem; align-items: center;
+    padding: 0.85rem 1.1rem; cursor: pointer; list-style: none;
+  }
+  .tk-item > summary::-webkit-details-marker { display: none; }
+  .tk-item > summary:hover { background: var(--bg-soft); }
+  .tk-item[open] > summary { background: var(--bg-soft); }
+  .tk-analogy { font-weight: 600; color: var(--ink); font-size: 0.97rem; padding-left: 0.7rem; border-left: 3px solid var(--c, var(--muted)); line-height: 1.25; }
+  .tk-who { font-size: 0.9rem; color: var(--ink-soft); min-width: 0; }
+  .tk-who b { color: var(--ink); font-weight: 600; }
+  .tk-role { display: block; font-size: 0.76rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tk-tags { display: inline-flex; align-items: center; gap: 0.4rem; justify-self: end; }
+  .tk-year { font-variant-numeric: tabular-nums; font-size: 0.78rem; color: var(--muted); font-family: var(--font-mono); }
+  .tk-bloc { font-size: 0.7rem; letter-spacing: 0.02em; color: var(--ink-soft); background: var(--bg-tint); border: 1px solid var(--line); border-radius: 999px; padding: 0.12rem 0.5rem; white-space: nowrap; }
+  .tk-body { padding: 0 1.1rem 1.15rem; }
+  .tk-quote { font-family: var(--font-serif); font-size: 1.08rem; line-height: 1.5; color: var(--ink); margin: 0.2rem 0 0.9rem; }
+  .tk-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1.5rem; margin: 0; }
+  .tk-meta > div { display: flex; flex-direction: column; gap: 0.1rem; }
+  .tk-meta dt { font-size: 0.68rem; letter-spacing: 0.02em; color: var(--muted); font-weight: 700; }
+  .tk-meta dd { margin: 0; font-size: 0.9rem; color: var(--ink-soft); display: flex; align-items: center; gap: 0.4rem; }
+  .tk-empty { text-align: center; color: var(--muted); padding: 2rem 1rem; }
+  .tk-reset-inline { font: inherit; color: var(--accent); background: none; border: none; cursor: pointer; text-decoration: underline; }
+
+  @media (max-width: 720px) {
+    .tk-item > summary { grid-template-columns: 1fr; gap: 0.35rem; }
+    .tk-tags { justify-self: start; }
+    .tk-glabel { width: 100%; }
+    .tk-meta { grid-template-columns: 1fr; }
+  }
+</style>
+
+<script>
+  (function () {
+    const root = document.querySelector('.tk');
+    if (!root) return;
+    const items = Array.from(root.querySelectorAll('.tk-item')) as HTMLElement[];
+    const chips = Array.from(root.querySelectorAll('.tk-chip')) as HTMLElement[];
+    const search = root.querySelector('#tk-search') as HTMLInputElement;
+    const visEl = root.querySelector('#tk-visible');
+    const emptyEl = root.querySelector('#tk-empty') as HTMLElement;
+    const resetBtn = root.querySelector('#tk-reset') as HTMLElement;
+    const active: Record<string, Set<string>> = { bloc: new Set(), type: new Set(), cat: new Set() };
+
+    function apply() {
+      const q = (search.value || '').trim().toLowerCase();
+      let n = 0;
+      for (const it of items) {
+        const okBloc = active.bloc.size === 0 || active.bloc.has(it.dataset.bloc || '');
+        const okType = active.type.size === 0 || active.type.has(it.dataset.type || '');
+        const okCat = active.cat.size === 0 || active.cat.has(it.dataset.cat || '');
+        const okText = !q || (it.dataset.text || '').includes(q);
+        const show = okBloc && okType && okCat && okText;
+        it.hidden = !show;
+        if (show) n++;
+      }
+      if (visEl) visEl.textContent = String(n);
+      if (emptyEl) emptyEl.hidden = n !== 0;
+      const anyFilter = q || active.bloc.size || active.type.size || active.cat.size;
+      if (resetBtn) resetBtn.hidden = !anyFilter;
+    }
+
+    chips.forEach((chip) => {
+      chip.setAttribute('aria-pressed', 'false');
+      chip.addEventListener('click', () => {
+        const g = chip.dataset.group as string;
+        const v = chip.dataset.value as string;
+        const set = active[g];
+        if (set.has(v)) { set.delete(v); chip.setAttribute('aria-pressed', 'false'); }
+        else { set.add(v); chip.setAttribute('aria-pressed', 'true'); }
+        apply();
+      });
+    });
+    search.addEventListener('input', apply);
+    function reset() {
+      search.value = '';
+      Object.values(active).forEach((s) => s.clear());
+      chips.forEach((c) => c.setAttribute('aria-pressed', 'false'));
+      apply();
+    }
+    resetBtn && resetBtn.addEventListener('click', reset);
+    const r2 = root.querySelector('#tk-reset2');
+    r2 && r2.addEventListener('click', reset);
+  })();
+</script>
