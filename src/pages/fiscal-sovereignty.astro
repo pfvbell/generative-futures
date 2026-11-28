@@ -1,0 +1,826 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import data from '../data/fiscal-sovereignty/countries.json';
+import taxes from '../data/fiscal-sovereignty/taxes.json';
+import series from '../data/national-accounts/series.json';
+import {
+  DEFAULT_SCENARIO,
+  run,
+  money,
+  pctGdp,
+  niceBound,
+  type Country,
+  type CountryKey,
+  type Globals,
+} from '../lib/fiscal-model';
+
+/* ------------------------------------------------------------------ *
+ * Fiscal sovereignty in the AI economy. Inputs and their sources live in
+ * src/data/fiscal-sovereignty/ (countries.json, taxes.json); the UK's GDP,
+ * wage share and current account are read from the National Accounts
+ * series so the two pages agree after `npm run accounts:refresh`.
+ * The page renders the UK default scenario at build time; the script at
+ * the bottom re-runs the same model when a control changes.
+ * ------------------------------------------------------------------ */
+
+type FieldKey = 'gdp' | 'wageShare' | 'cognitiveShare' | 'labourTax' | 'corpTax' | 'exposedExports' | 'currentAccount' | 'vatRate';
+interface Field {
+  value: number;
+  year: string;
+  source: string;
+  url: string;
+  note?: string;
+}
+interface RawCountry {
+  name: string;
+  today: Country['today'];
+  rules: string;
+  rulesSources: { title: string; url: string }[];
+  fields: Record<string, Field>;
+}
+
+// The UK's national accounts figures come from the same ONS series as /national-accounts.
+const ukW = series.wage_share.at(-1)!;
+const ukCa = series.current_account.at(-1)!;
+const ONS = 'https://www.ons.gov.uk/economy';
+const ukOverlay: Partial<Record<FieldKey, Field>> = {
+  gdp: {
+    value: Math.round(ukW.gdp_gbp_m / 1000),
+    year: String(ukW.year),
+    source: 'ONS, YBHA',
+    url: ONS + '/grossdomesticproductgdp/timeseries/ybha/ukea',
+  },
+  wageShare: {
+    value: Math.round((1000 * ukW.compensation_gbp_m) / ukW.gdp_gbp_m) / 10,
+    year: String(ukW.year),
+    source: 'ONS, DTWM over YBHA',
+    url: ONS + '/grossdomesticproductgdp/timeseries/dtwm/ukea',
+  },
+  currentAccount: {
+    value: ukCa.balance_pct_gdp,
+    year: String(ukCa.year),
+    source: 'ONS, AA6H',
+    url: ONS + '/nationalaccounts/balanceofpayments/timeseries/aa6h/ukea',
+  },
+};
+
+const KEYS: CountryKey[] = ['uk', 'in', 'br'];
+const RAW = data.countries as Record<CountryKey, RawCountry>;
+const META = Object.fromEntries(
+  KEYS.map((k) => [k, { ...RAW[k].fields, ...(k === 'uk' ? ukOverlay : {}) }]),
+) as Record<CountryKey, Record<FieldKey, Field>>;
+const COUNTRIES = Object.fromEntries(
+  KEYS.map((k) => {
+    const f = META[k];
+    const c: Country = {
+      key: k,
+      name: RAW[k].name,
+      gdp: f.gdp.value,
+      wageShare: f.wageShare.value,
+      cognitiveShare: f.cognitiveShare.value,
+      labourTax: f.labourTax.value,
+      corpTax: f.corpTax.value,
+      exposedExports: f.exposedExports.value,
+      currentAccount: f.currentAccount.value,
+      vatRate: f.vatRate.value,
+      today: RAW[k].today,
+      rules: RAW[k].rules,
+    };
+    return [k, c];
+  }),
+) as Record<CountryKey, Country>;
+const GLOBAL_META = data.global as Record<keyof Globals, { value: number; label: string; basis: string }>;
+const GLOBAL = Object.fromEntries(Object.entries(GLOBAL_META).map(([k, v]) => [k, v.value])) as unknown as Globals;
+
+const uk = COUNTRIES.uk;
+const scenario = { ...DEFAULT_SCENARIO, tools: { ...uk.today } };
+const res = run(uk, scenario, GLOBAL);
+const bound = niceBound(Math.max(...res.lines.map((l) => Math.abs(l.value))));
+const bar = (v: number) => {
+  const w = (Math.min(Math.abs(v), bound) / bound) * 50;
+  return `left:${v < 0 ? 50 - w : 50}%;width:${w}%`;
+};
+const tone = (l: { value: number; total?: boolean }) => (l.total ? 'net' : l.value < 0 ? 'loss' : 'gain');
+const lostTotal = res.lines[0].value + res.lines[1].value;
+
+const caBound = niceBound(Math.abs(Math.min(res.caAfter, 0)) + 0.01);
+const seg = (v: number) => `width:${(Math.abs(v) / caBound) * 100}%`;
+
+const SLIDERS = [
+  { id: 'automated', label: 'Cognitive work automated', min: 0, max: 50, step: 1, value: scenario.automated },
+  { id: 'foreign', label: 'AI bought from abroad', min: 0, max: 100, step: 5, value: scenario.foreign },
+  { id: 'cost', label: 'AI cost, as a share of the wages it replaces', min: 5, max: 60, step: 5, value: scenario.cost },
+  { id: 'reemployed', label: 'Lost earnings made up in other work at home', min: 0, max: 100, step: 5, value: scenario.reemployed },
+];
+const TOOLS = [
+  { id: 'levy', label: 'Levy on AI use', min: 0, max: 10, step: 0.5, value: scenario.tools.levy },
+  { id: 'dst', label: 'Digital services tax on AI', min: 0, max: 10, step: 0.5, value: scenario.tools.dst },
+  { id: 'wht', label: 'Withholding on payments abroad', min: 0, max: 30, step: 1, value: scenario.tools.wht },
+];
+
+type Level = 'yes' | 'part' | 'no';
+const LEVEL: Record<Level, { sym: string; word: string }> = {
+  yes: { sym: '●', word: 'Yes' },
+  part: { sym: '◐', word: 'Partly' },
+  no: { sym: '○', word: 'No' },
+};
+const RISK: Record<string, string> = { low: 'Low', med: 'Medium', high: 'High' };
+const TAXES = taxes.rows as {
+  name: string;
+  onshore: Level;
+  collect: Level;
+  grows: Level;
+  risk: 'low' | 'med' | 'high';
+  verdict: string;
+  note: string;
+  sources: { title: string; url: string }[];
+}[];
+
+const fmtVal = (k: CountryKey, f: FieldKey) => {
+  const v = META[k][f].value;
+  if (f === 'gdp') {
+    if (k === 'uk') return `£${v.toLocaleString('en-GB')}bn`;
+    if (k === 'in') return `₹${v.toLocaleString('en-GB')} lakh crore`;
+    return `R$${v.toLocaleString('en-GB')}bn`;
+  }
+  const n = f === 'currentAccount' ? Math.abs(v).toFixed(1) : Math.abs(v).toLocaleString('en-GB');
+  return `${v < 0 ? '−' : ''}${n}%`;
+};
+const ASSUMPTIONS = data.fieldOrder as { k: FieldKey; label: string; method: string }[];
+const countries = KEYS.map((k) => COUNTRIES[k]);
+const clientData = JSON.stringify({ countries: COUNTRIES, global: GLOBAL });
+
+const pageTitle = 'Fiscal sovereignty in the AI economy';
+const pageDesc =
+  'What happens to tax revenue and the balance of payments in the UK, India or Brazil as domestic cognitive work is replaced by AI delivered from abroad.';
+const path = '/fiscal-sovereignty';
+---
+
+<BaseLayout title={pageTitle} description={pageDesc} path={path} noindex>
+  <div class="fs">
+    <p class="fs-flag"><span class="container">Draft. Inputs are sourced below; the scenarios are illustrative.</span></p>
+    <script is:inline type="application/json" id="fs-data" set:html={clientData} />
+
+    <header class="fs-hero">
+      <div class="container fs-hero-in">
+        <div class="fs-hero-text">
+          <nav class="breadcrumbs" aria-label="Breadcrumb">
+            <a href="/">Home</a> › <span>{pageTitle}</span>
+          </nav>
+          <p class="fs-kicker">Research</p>
+          <h1>{pageTitle}</h1>
+          <p class="fs-claim">Every job automated by a US model is an import.</p>
+          <p class="fs-lede">
+            Say a UK firm replaces 30 analysts with API calls. Wages that were taxed in the UK become revenue for a US
+            company. Spread that across white-collar work and you get a large new services trade deficit and a hole in
+            income tax. Few finance ministries appear to have modelled this. For countries that grew by exporting
+            services, like India's IT sector or Philippine call centres, the route to development gets cut off.
+          </p>
+        </div>
+
+        <figure class="fs-fork" aria-label="Diagram: one firm, two paths. 30 analysts paid wages taxed in the UK, or API calls that become revenue for a US company.">
+          <svg viewBox="0 0 420 300" role="presentation">
+            <path class="fk-trunk" d="M24 150 H150" />
+            <path class="fk-home" d="M150 150 C 205 150, 215 70, 280 70 H 392" />
+            <path class="fk-away" d="M150 150 C 205 150, 215 230, 280 230 H 392" />
+            <circle class="fk-node" cx="150" cy="150" r="6" />
+            <circle class="fk-dot-home" cx="392" cy="70" r="7" />
+            <circle class="fk-dot-away" cx="392" cy="230" r="7" />
+            <text class="fk-t" x="24" y="136">30 analysts</text>
+            <text class="fk-s fk-s-home" x="280" y="52">Wages</text>
+            <text class="fk-t" x="280" y="98">Taxed in the UK</text>
+            <text class="fk-s fk-s-away" x="280" y="212">API calls</text>
+            <text class="fk-t" x="280" y="258">Revenue for a</text>
+            <text class="fk-t" x="280" y="276">US company</text>
+          </svg>
+        </figure>
+      </div>
+    </header>
+
+    <section class="fs-band" id="model">
+      <div class="container fs-model">
+        <form class="fs-controls" id="fs-controls" aria-label="Scenario controls" onsubmit="return false">
+          <fieldset class="fs-countries">
+            <legend>Country</legend>
+            {countries.map((c) => (
+              <label class="fs-pill">
+                <input type="radio" name="country" value={c.key} checked={c.key === 'uk'} />
+                <span>{c.name}</span>
+              </label>
+            ))}
+          </fieldset>
+
+          <fieldset class="fs-group">
+            <legend>Scenario</legend>
+            {SLIDERS.map((s) => (
+              <div class="fs-range">
+                <label for={`s-${s.id}`}>{s.label}</label>
+                <output for={`s-${s.id}`} id={`o-${s.id}`}>{s.value}%</output>
+                <input type="range" id={`s-${s.id}`} name={s.id} min={s.min} max={s.max} step={s.step} value={s.value} />
+              </div>
+            ))}
+          </fieldset>
+
+          <fieldset class="fs-group">
+            <legend>Taxes</legend>
+            {TOOLS.map((s) => (
+              <div class="fs-range">
+                <label for={`s-${s.id}`}>{s.label}</label>
+                <output for={`s-${s.id}`} id={`o-${s.id}`}>{s.value}%</output>
+                <input type="range" id={`s-${s.id}`} name={s.id} min={s.min} max={s.max} step={s.step} value={s.value} />
+              </div>
+            ))}
+            <label class="fs-check">
+              <input type="checkbox" id="s-vat" name="vat" checked={scenario.tools.vat} />
+              <span>VAT or GST on imported AI services</span>
+            </label>
+            <button type="button" class="fs-reset" id="fs-reset">Reset to today's rules</button>
+            {KEYS.map((k) => (
+              <div class="fs-rules" data-rules={k} hidden={k !== 'uk'}>
+                <p>{RAW[k].rules}</p>
+                <p class="fs-rules-src">
+                  {RAW[k].rulesSources.map((s, i) => (
+                    <>{i > 0 && ' · '}<a href={s.url}>{s.title}</a></>
+                  ))}
+                </p>
+              </div>
+            ))}
+          </fieldset>
+        </form>
+
+        <div class="fs-out" aria-live="polite">
+          <div class="fs-strip">
+            <div class="fs-fig">
+              <p class="fs-fig-l">Income tax and contributions lost</p>
+              <p class="fs-fig-v" data-o="lost">{pctGdp(lostTotal, true, 1)}</p>
+              <p class="fs-fig-n"><span data-o="lostMoney">{money(uk, lostTotal)}</span> a year</p>
+            </div>
+            <div class="fs-fig">
+              <p class="fs-fig-l">Net change to revenue, before new taxes</p>
+              <p class="fs-fig-v" data-o="before">{pctGdp(res.before, true, 1)}</p>
+              <p class="fs-fig-n"><span data-o="beforeMoney">{money(uk, res.before)}</span> a year</p>
+            </div>
+            <div class="fs-fig">
+              <p class="fs-fig-l">AI imports plus lost exports</p>
+              <p class="fs-fig-v" data-o="bop">{pctGdp(-res.bopHit, true, 1)}</p>
+              <p class="fs-fig-n"><span data-o="bopMoney">{money(uk, -res.bopHit)}</span> a year</p>
+            </div>
+            <div class="fs-fig">
+              <p class="fs-fig-l">Current account after</p>
+              <p class="fs-fig-v" data-o="ca">{pctGdp(res.caAfter, false, 1)}</p>
+              <p class="fs-fig-n">Today <span data-o="caToday">{pctGdp(uk.currentAccount, false, 1)}</span> of GDP</p>
+            </div>
+          </div>
+
+          <figure class="fs-ex" id="ledger">
+            <figcaption>
+              <h2>A hole in income tax</h2>
+              <p class="fs-note">Change in tax revenue, per cent of GDP, <span data-o="name">{uk.name}</span>. Hover a row for the arithmetic.</p>
+            </figcaption>
+            <div class="lg" role="table" aria-label="Fiscal ledger">
+              {res.lines.map((l) => (
+                <div class:list={['lg-row', { 'lg-total': l.total }]} role="row" tabindex="0" data-key={l.key} data-how={l.how}>
+                  <span class="lg-l" role="rowheader">{l.label}</span>
+                  <span class="lg-t" role="cell" aria-hidden="true">
+                    <i class={`lg-bar lg-${tone(l)}`} style={bar(l.value)}></i>
+                  </span>
+                  <span class="lg-v" role="cell"><b>{pctGdp(l.value)}</b><small>{money(uk, l.value)}</small></span>
+                </div>
+              ))}
+              <div class="lg-axis" aria-hidden="true">
+                <span></span>
+                <span class="lg-ticks"><i data-o="lo">−{bound}%</i><i>0</i><i data-o="hi">+{bound}%</i></span>
+                <span></span>
+              </div>
+            </div>
+            <p class="fs-legend">
+              <span><i class="fs-sw lg-loss"></i>Revenue lost</span>
+              <span><i class="fs-sw lg-gain"></i>Revenue gained</span>
+              <span><i class="fs-sw lg-net"></i>Net</span>
+            </p>
+            <div class="lg-tip" id="lg-tip" role="tooltip" hidden></div>
+          </figure>
+
+          <figure class="fs-ex" id="trade">
+            <figcaption>
+              <h2>A large new services trade deficit</h2>
+              <p class="fs-note">Current account balance, per cent of GDP, before and after the scenario.</p>
+            </figcaption>
+            <div class="ca">
+              <div class="ca-row">
+                <span class="ca-l">Today</span>
+                <span class="ca-t"><span class="ca-stack" data-o="caStackToday"><i class="ca-base" style={seg(uk.currentAccount)}></i></span></span>
+                <span class="ca-v" data-o="caTodayV">{pctGdp(uk.currentAccount, false)}</span>
+              </div>
+              <div class="ca-row">
+                <span class="ca-l">After</span>
+                <span class="ca-t">
+                  <span class="ca-stack">
+                    <i class="ca-exp" data-o="segExp" style={seg(res.exportLoss)}></i>
+                    <i class="ca-ai" data-o="segAi" style={seg(res.aiImports)}></i>
+                    <i class="ca-base" data-o="segBase" style={seg(uk.currentAccount)}></i>
+                  </span>
+                </span>
+                <span class="ca-v" data-o="caAfterV">{pctGdp(res.caAfter, false)}</span>
+              </div>
+              <div class="ca-row ca-axis" aria-hidden="true">
+                <span></span>
+                <span class="ca-ticks"><i data-o="caLo">−{caBound}%</i><i>0</i></span>
+                <span></span>
+              </div>
+            </div>
+            <p class="fs-legend">
+              <span><i class="fs-sw ca-base"></i>Deficit today <b data-o="kBase">{pctGdp(uk.currentAccount, false)}</b></span>
+              <span><i class="fs-sw ca-ai"></i>AI bought from abroad <b data-o="kAi">{pctGdp(-res.aiImports)}</b></span>
+              <span><i class="fs-sw ca-exp"></i>Services exports lost <b data-o="kExp">{pctGdp(-res.exportLoss)}</b></span>
+            </p>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="fs-band fs-band-tint" id="taxes">
+      <div class="container fs-sec">
+        <header class="fs-head">
+          <h2>Which taxes survive</h2>
+          <blockquote class="fs-quote">“Taxes on compute use, digital services taxes, VAT on API calls, terms in data-centre deals.”</blockquote>
+        </header>
+        <div class="fs-table-wrap">
+          <table class="fs-table">
+            <thead>
+              <tr>
+                <th scope="col">Tax</th>
+                <th scope="col">Base stays at home</th>
+                <th scope="col">Collectable from a foreign provider</th>
+                <th scope="col">Grows with AI use</th>
+                <th scope="col">Trade or treaty risk</th>
+                <th scope="col">Survives?</th>
+              </tr>
+            </thead>
+            <tbody>
+              {TAXES.map((t) => (
+                <tr>
+                  <th scope="row">
+                    <span class="fs-tax">{t.name}</span>
+                    <span class="fs-tax-note">{t.note}</span>
+                    {t.sources.length > 0 && (
+                      <span class="fs-tax-src">
+                        {t.sources.map((s, i) => (
+                          <>{i > 0 && ' · '}<a href={s.url}>{s.title}</a></>
+                        ))}
+                      </span>
+                    )}
+                  </th>
+                  {[t.onshore, t.collect, t.grows].map((lv) => (
+                    <td><span class={`fs-lv fs-lv-${lv}`}><span aria-hidden="true">{LEVEL[lv].sym}</span>{LEVEL[lv].word}</span></td>
+                  ))}
+                  <td><span class={`fs-risk fs-risk-${t.risk}`}>{RISK[t.risk]}</span></td>
+                  <td><span class="fs-verdict">{t.verdict}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="fs-band" id="assumptions">
+      <div class="container fs-sec">
+        <header class="fs-head">
+          <h2>Inputs and sources</h2>
+          <p class="fs-note">Data as of {data.updated}.</p>
+        </header>
+        <div class="fs-table-wrap">
+          <table class="fs-table fs-assume">
+            <thead>
+              <tr>
+                <th scope="col">Input</th>
+                {countries.map((c) => <th scope="col">{c.name}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {ASSUMPTIONS.map((a) => (
+                <tr>
+                  <th scope="row">
+                    <span class="fs-tax">{a.label}</span>
+                    <span class="fs-tax-note">{a.method}</span>
+                  </th>
+                  {KEYS.map((k) => {
+                    const f = META[k][a.k];
+                    return (
+                      <td>
+                        <span class="fs-val">{fmtVal(k, a.k)}</span>
+                        <span class="fs-yr">{f.year}</span>
+                        <a class="fs-src" href={f.url}>{f.source}</a>
+                        {f.note && <span class="fs-fnote">{f.note}</span>}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div></div>
+        <div class="fs-table-wrap">
+          <table class="fs-table fs-assume fs-assume-g">
+            <thead>
+              <tr>
+                <th scope="col">Modelling assumption, all three countries</th>
+                <th scope="col">Value</th>
+              </tr>
+            </thead>
+            <tbody>
+              {Object.values(GLOBAL_META).map((g) => (
+                <tr>
+                  <th scope="row">
+                    <span class="fs-tax">{g.label}</span>
+                    <span class="fs-tax-note">{g.basis}</span>
+                  </th>
+                  <td><span class="fs-val">{g.value}%</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="fs-close">
+      <div class="container">
+        <blockquote>Finance ministries would understand it immediately, and it turns “AI policy” into economic security.</blockquote>
+        <p><a class="btn btn-dark" href="/national-accounts">The New National Accounts</a></p>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<script>
+  import { run, money, pctGdp, niceBound, type Country, type CountryKey, type Globals } from '../lib/fiscal-model';
+
+  // Inputs are inlined by the frontmatter, so the client runs exactly what the first render ran.
+  const { countries: COUNTRIES, global: GLOBAL } = JSON.parse(document.getElementById('fs-data')!.textContent!) as {
+    countries: Record<CountryKey, Country>;
+    global: Globals;
+  };
+
+  const form = document.getElementById('fs-controls') as HTMLFormElement;
+  const $ = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+  const out = (k: string) => document.querySelector<HTMLElement>(`[data-o="${k}"]`)!;
+  const range = (id: string) => $<HTMLInputElement>(`#s-${id}`);
+  const num = (id: string) => Number(range(id).value);
+
+  const SCEN = ['automated', 'foreign', 'cost', 'reemployed'] as const;
+  const TOOLS = ['levy', 'dst', 'wht'] as const;
+
+  function setTools(key: CountryKey) {
+    const t = COUNTRIES[key].today;
+    for (const id of TOOLS) range(id).value = String(t[id]);
+    $<HTMLInputElement>('#s-vat').checked = t.vat;
+    document.querySelectorAll<HTMLElement>('[data-rules]').forEach((el) => (el.hidden = el.dataset.rules !== key));
+  }
+
+  function update() {
+    const key = (new FormData(form).get('country') as CountryKey) ?? 'uk';
+    const c = COUNTRIES[key];
+    const s = {
+      automated: num('automated'),
+      foreign: num('foreign'),
+      cost: num('cost'),
+      reemployed: num('reemployed'),
+      tools: { levy: num('levy'), dst: num('dst'), wht: num('wht'), vat: $<HTMLInputElement>('#s-vat').checked },
+    };
+    for (const id of [...SCEN, ...TOOLS]) $(`#o-${id}`).textContent = `${range(id).value}%`;
+
+    const r = run(c, s, GLOBAL);
+    const lost = r.lines[0].value + r.lines[1].value;
+    out('name').textContent = c.name;
+    out('lost').textContent = pctGdp(lost, true, 1);
+    out('lostMoney').textContent = money(c, lost);
+    out('before').textContent = pctGdp(r.before, true, 1);
+    out('beforeMoney').textContent = money(c, r.before);
+    out('bop').textContent = pctGdp(-r.bopHit, true, 1);
+    out('bopMoney').textContent = money(c, -r.bopHit);
+    out('ca').textContent = pctGdp(r.caAfter, false, 1);
+    out('caToday').textContent = pctGdp(c.currentAccount, false, 1);
+
+    // Ledger
+    const bound = niceBound(Math.max(...r.lines.map((l) => Math.abs(l.value))));
+    out('lo').textContent = `−${bound}%`;
+    out('hi').textContent = `+${bound}%`;
+    for (const l of r.lines) {
+      const row = $(`.lg-row[data-key="${l.key}"]`);
+      row.dataset.how = l.how;
+      const b = row.querySelector<HTMLElement>('.lg-bar')!;
+      const w = (Math.min(Math.abs(l.value), bound) / bound) * 50;
+      b.style.left = `${l.value < 0 ? 50 - w : 50}%`;
+      b.style.width = `${w}%`;
+      if (!l.total) b.className = `lg-bar ${l.value < 0 ? 'lg-loss' : 'lg-gain'}`;
+      row.querySelector('.lg-v b')!.textContent = pctGdp(l.value);
+      row.querySelector('.lg-v small')!.textContent = money(c, l.value);
+    }
+
+    // Current account
+    const caBound = niceBound(Math.abs(Math.min(r.caAfter, 0)) + 0.01);
+    const w = (v: number) => `${(Math.abs(v) / caBound) * 100}%`;
+    const base = Math.min(c.currentAccount, 0);
+    (out('caStackToday').firstElementChild as HTMLElement).style.width = w(base);
+    out('segBase').style.width = w(base);
+    out('segAi').style.width = w(r.aiImports);
+    out('segExp').style.width = w(r.exportLoss);
+    out('caLo').textContent = `−${caBound}%`;
+    out('caTodayV').textContent = pctGdp(c.currentAccount, false);
+    out('caAfterV').textContent = pctGdp(r.caAfter, false);
+    out('kBase').textContent = pctGdp(c.currentAccount, false);
+    out('kAi').textContent = pctGdp(-r.aiImports);
+    out('kExp').textContent = pctGdp(-r.exportLoss);
+  }
+
+  form.addEventListener('input', (e) => {
+    const t = e.target as HTMLInputElement;
+    if (t.name === 'country') setTools(t.value as CountryKey);
+    update();
+  });
+  $('#fs-reset').addEventListener('click', () => {
+    setTools((new FormData(form).get('country') as CountryKey) ?? 'uk');
+    update();
+  });
+  // Browsers restore form state on back/forward: resync the outputs.
+  window.addEventListener('pageshow', update);
+
+  // Tooltip with the arithmetic behind each ledger row
+  const tip = $('#lg-tip');
+  const fig = $('#ledger');
+  const show = (row: HTMLElement) => {
+    tip.textContent = row.dataset.how ?? '';
+    tip.hidden = false;
+    const fr = fig.getBoundingClientRect();
+    const rr = row.getBoundingClientRect();
+    tip.style.top = `${rr.bottom - fr.top + 6}px`;
+  };
+  document.querySelectorAll<HTMLElement>('.lg-row').forEach((row) => {
+    row.addEventListener('pointerenter', () => show(row));
+    row.addEventListener('focus', () => show(row));
+    row.addEventListener('pointerleave', () => (tip.hidden = true));
+    row.addEventListener('blur', () => (tip.hidden = true));
+  });
+
+</script>
+
+<style>
+  .fs {
+    --fs-loss: #c2410c;
+    --fs-gain: var(--signal);
+    --fs-net: var(--ink);
+    --fs-base: #868c92;
+    --fs-axis: var(--line);
+  }
+
+  .fs-flag { margin: 0; padding: 0.55rem 0; background: var(--signal-tint); border-bottom: 1px solid var(--line); }
+  .fs-flag span { display: block; font-family: var(--font-mono); font-size: 0.82rem; color: var(--signal-deep); }
+
+  /* Hero: ink ground with the lab grid */
+  .fs-hero {
+    background-color: var(--ink);
+    background-image: linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+    color: var(--on-ink);
+    padding: 2rem 0 3.5rem;
+  }
+  .fs-hero-in { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 3rem; align-items: center; }
+  @media (max-width: 900px) { .fs-hero-in { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } }
+  .fs-hero .breadcrumbs, .fs-hero .breadcrumbs a { color: var(--on-ink-muted); }
+  .fs-hero .breadcrumbs a:hover { color: var(--on-ink); }
+  .fs-kicker { margin: 2rem 0 0; font-family: var(--font-mono); font-size: 0.9rem; color: var(--signal); }
+  .fs-hero h1 {
+    margin: 0.5rem 0 0;
+    max-width: 14ch;
+    font-size: clamp(2.6rem, 1.4rem + 4.6vw, 5rem);
+    line-height: 0.95;
+    color: var(--on-ink);
+  }
+  .fs-claim {
+    margin: 1.5rem 0 0;
+    max-width: 26ch;
+    font-family: var(--font-display);
+    font-size: clamp(1.4rem, 1.1rem + 1.2vw, 2rem);
+    line-height: 1.15;
+    color: var(--signal);
+    text-wrap: balance;
+  }
+  .fs-lede { max-width: 58ch; margin: 1.25rem 0 0; font-size: 1.08rem; line-height: 1.6; color: var(--on-ink-muted); }
+
+  .fs-fork { margin: 0; }
+  .fs-fork svg { display: block; width: 100%; max-width: 30rem; height: auto; margin-inline: auto; overflow: visible; }
+  .fk-trunk, .fk-home, .fk-away { fill: none; stroke-width: 3; stroke-linecap: round; }
+  .fk-trunk { stroke: var(--on-ink); }
+  .fk-home { stroke: var(--signal); }
+  .fk-away { stroke: #e0703c; stroke-dasharray: 7 7; }
+  .fk-node { fill: var(--ink); stroke: var(--on-ink); stroke-width: 3; }
+  .fk-dot-home { fill: var(--signal); }
+  .fk-dot-away { fill: var(--ink); stroke: #e0703c; stroke-width: 3; }
+  .fk-t { fill: var(--on-ink); font-family: var(--font-sans); font-size: 15px; }
+  .fk-s { font-family: var(--font-mono); font-size: 13px; }
+  .fk-s-home { fill: var(--signal); }
+  .fk-s-away { fill: #e0703c; }
+
+  /* Bands */
+  .fs-band { padding: 3.5rem 0; border-top: 1px solid var(--line); }
+  .fs-band-tint { background: var(--bg-soft); }
+  .fs-sec { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); gap: 3rem; }
+  @media (max-width: 900px) { .fs-sec { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; } }
+  .fs-head { display: grid; align-content: start; gap: 0.85rem; }
+  .fs-head h2, .fs-ex h2 { margin: 0; font-size: clamp(1.8rem, 1.4rem + 1.4vw, 2.5rem); line-height: 1.02; }
+  .fs-quote {
+    margin: 0;
+    padding-left: 0.9rem;
+    border-left: 3px solid var(--signal);
+    font-size: 0.95rem;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+  .fs-note { margin: 0.4rem 0 0; max-width: 68ch; font-size: 0.92rem; line-height: 1.55; color: var(--ink-soft); }
+
+  /* Model: controls beside outputs */
+  .fs-model { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 3rem; align-items: start; }
+  @media (max-width: 900px) { .fs-model { grid-template-columns: minmax(0, 1fr); gap: 2rem; } }
+  .fs-controls {
+    position: sticky;
+    top: 1rem;
+    display: grid;
+    gap: 1.5rem;
+    padding: 1.25rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  @media (max-width: 900px) { .fs-controls { position: static; } }
+  .fs-controls fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+  .fs-controls legend { padding: 0; margin-bottom: 0.6rem; font-family: var(--font-mono); font-size: 0.82rem; color: var(--muted); }
+  .fs-countries { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .fs-countries legend { width: 100%; }
+  .fs-pill { position: relative; }
+  .fs-pill input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .fs-pill span {
+    display: inline-block;
+    padding: 0.4rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: var(--ink-soft);
+  }
+  .fs-pill input:checked + span { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+  .fs-pill input:focus-visible + span { outline: 2px solid var(--signal-deep); outline-offset: 2px; }
+  .fs-group { display: grid; gap: 0.9rem; }
+  .fs-range { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.75rem; align-items: baseline; }
+  .fs-range label { font-size: 0.88rem; line-height: 1.35; color: var(--ink-soft); }
+  .fs-range output { font-family: var(--font-mono); font-size: 0.9rem; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .fs-range input { grid-column: 1 / -1; width: 100%; margin: 0.2rem 0 0; accent-color: var(--signal-deep); }
+  .fs-check { display: flex; gap: 0.5rem; align-items: center; font-size: 0.88rem; color: var(--ink-soft); }
+  .fs-check input { accent-color: var(--signal-deep); width: 1rem; height: 1rem; }
+  .fs-reset {
+    justify-self: start;
+    padding: 0.4rem 0.75rem;
+    background: none;
+    border: 1px solid var(--ink);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .fs-reset:hover { background: var(--ink); color: var(--on-ink); }
+  .fs-rules { font-size: 0.8rem; line-height: 1.5; color: var(--muted); }
+  .fs-rules p { margin: 0; }
+
+  .fs-out { display: grid; gap: 3rem; min-width: 0; }
+  .fs-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; }
+  @media (max-width: 1100px) { .fs-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .fs-fig { display: grid; align-content: start; gap: 0.35rem; min-width: 0; }
+  .fs-fig::before { content: ''; width: 2rem; height: 3px; margin-bottom: 0.4rem; background: var(--signal); }
+  .fs-fig p { margin: 0; }
+  .fs-fig-l { min-height: 2.8em; font-size: 0.85rem; line-height: 1.4; color: var(--ink-soft); }
+  .fs-fig-v { font-family: var(--font-display); font-size: clamp(2rem, 1.6rem + 1.2vw, 2.7rem); line-height: 1; font-variant-numeric: tabular-nums; }
+  .fs-fig-n { font-size: 0.82rem; color: var(--muted); }
+
+  .fs-ex { position: relative; margin: 0; display: grid; gap: 1.1rem; min-width: 0; }
+
+  /* Ledger: a diverging bar per line, zero in the middle */
+  .lg { display: grid; grid-template-columns: minmax(9rem, 17rem) minmax(0, 1fr) max-content; gap: 0 1rem; font-size: 0.9rem; }
+  .lg-row { display: contents; }
+  .lg-row > span { padding: 0.45rem 0; border-bottom: 1px solid var(--line-soft); }
+  .lg-row:focus { outline: none; }
+  .lg-row:focus-visible > span, .lg-row:hover > span { background: var(--bg-soft); }
+  .lg-l { color: var(--ink-soft); line-height: 1.35; }
+  .lg-total > span { border-top: 2px solid var(--ink); border-bottom-color: transparent; }
+  .lg-total .lg-l { font-weight: 700; color: var(--ink); }
+  .lg-row[data-key='levy'] > span { padding-top: 1rem; }
+  .lg-t { position: relative; display: block; min-height: 1.6rem; }
+  .lg-t::before { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: var(--ink-soft); }
+  .lg-bar { position: absolute; top: 50%; height: 0.8rem; transform: translateY(-50%); transition: left 0.15s, width 0.15s; }
+  .lg-bar.lg-loss { border-radius: 4px 0 0 4px; }
+  .lg-bar.lg-gain { border-radius: 0 4px 4px 0; }
+  .lg-total .lg-bar { height: 1.05rem; }
+  .lg-loss { background: var(--fs-loss); }
+  .lg-gain { background: var(--fs-gain); }
+  .lg-net { background: var(--fs-net); }
+  .lg-v { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.2; font-variant-numeric: tabular-nums; }
+  .lg-v b { font-weight: 600; }
+  .lg-v small { font-size: 0.75rem; color: var(--muted); }
+  .lg-axis { display: contents; }
+  .lg-axis > span { padding-top: 0.35rem; }
+  .lg-ticks { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+  .lg-ticks i { font-style: normal; }
+  @media (max-width: 560px) {
+    .lg { grid-template-columns: minmax(0, 1fr) max-content; }
+    .lg-l { grid-column: 1 / -1; padding-bottom: 0 !important; border-bottom: 0 !important; }
+    .lg-axis > span:first-child { display: none; }
+  }
+  .lg-tip {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 2;
+    max-width: 34rem;
+    margin-inline: auto;
+    padding: 0.55rem 0.75rem;
+    background: var(--ink);
+    color: var(--on-ink);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    line-height: 1.45;
+    box-shadow: var(--shadow-md);
+    pointer-events: none;
+  }
+
+  /* Current account: stacked bars growing left from zero */
+  .ca { display: grid; grid-template-columns: 4rem minmax(0, 1fr) 4.5rem; gap: 0.6rem 1rem; align-items: center; font-size: 0.9rem; }
+  .ca-row { display: contents; }
+  .ca-l { color: var(--ink-soft); }
+  .ca-t { position: relative; display: flex; justify-content: flex-end; height: 1.6rem; border-right: 1px solid var(--ink-soft); }
+  .ca-stack { display: flex; gap: 2px; width: 100%; justify-content: flex-end; }
+  .ca-stack i { display: block; height: 100%; transition: width 0.15s; }
+  .ca-stack i:first-child { border-radius: 4px 0 0 4px; }
+  .ca-v { font-variant-numeric: tabular-nums; font-weight: 600; }
+  .ca-axis .ca-t { height: auto; border: 0; }
+  .ca-ticks { display: flex; justify-content: space-between; width: 100%; font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); }
+  .ca-ticks i { font-style: normal; }
+  .ca-base { background: var(--fs-base); }
+  .ca-ai { background: var(--fs-loss); }
+  .ca-exp { background: repeating-linear-gradient(135deg, var(--fs-loss) 0 2px, #f6dccf 2px 6px); }
+
+  .fs-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin: 0; font-size: 0.82rem; color: var(--ink-soft); }
+  .fs-legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .fs-legend b { font-variant-numeric: tabular-nums; color: var(--ink); }
+  .fs-sw { width: 0.75rem; height: 0.75rem; border-radius: 2px; flex: none; }
+
+  /* Tables */
+  .fs-table-wrap { overflow-x: auto; min-width: 0; }
+  .fs-table { width: 100%; min-width: 46rem; border-collapse: collapse; font-size: 0.88rem; }
+  .fs-table tbody th { min-width: 13rem; }
+  .fs-table thead th {
+    padding: 0 0.9rem 0.6rem 0;
+    border-bottom: 2px solid var(--ink);
+    text-align: left;
+    vertical-align: bottom;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .fs-table td, .fs-table tbody th { padding: 0.8rem 0.9rem 0.8rem 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.45; text-align: left; font-weight: 400; }
+  .fs-tax { display: block; font-weight: 700; color: var(--ink); }
+  .fs-tax-note { display: block; max-width: 32ch; margin-top: 0.2rem; font-size: 0.8rem; color: var(--muted); }
+  .fs-lv { display: inline-flex; gap: 0.35rem; align-items: center; white-space: nowrap; color: var(--ink-soft); }
+  .fs-lv span { font-size: 1rem; color: var(--ink); }
+  .fs-lv-yes span { color: var(--signal-deep); }
+  .fs-lv-no span { color: var(--fs-loss); }
+  .fs-risk { white-space: nowrap; }
+  .fs-risk-high { font-weight: 700; }
+  .fs-verdict { display: inline-block; padding: 0.1rem 0.5rem; border: 1px solid var(--ink); border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+  .fs-tax-src, .fs-rules-src { display: block; margin-top: 0.35rem; font-size: 0.75rem; line-height: 1.5; }
+  .fs-tax-src a, .fs-rules-src a, a.fs-src { color: var(--signal-deep); text-decoration: underline; text-decoration-color: rgba(19, 112, 63, 0.3); text-underline-offset: 2px; }
+  .fs-tax-src a:hover, .fs-rules-src a:hover, a.fs-src:hover { text-decoration-color: currentColor; }
+  .fs-assume td { min-width: 9.5rem; }
+  .fs-assume-g { min-width: 0; max-width: 44rem; }
+  .fs-assume-g td, .fs-assume-g thead th:last-child { min-width: 0; text-align: right; }
+  .fs-val { display: block; font-family: var(--font-mono); font-size: 1rem; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .fs-yr { display: block; font-size: 0.75rem; color: var(--muted); }
+  a.fs-src { display: block; margin-top: 0.15rem; font-size: 0.78rem; line-height: 1.35; }
+  .fs-fnote { display: block; max-width: 26ch; margin-top: 0.3rem; font-size: 0.75rem; line-height: 1.4; color: var(--muted); }
+
+  .fs-close { padding: 3.5rem 0 4.5rem; border-top: 1px solid var(--line); }
+  .fs-close blockquote {
+    margin: 0 0 1.75rem;
+    max-width: 30ch;
+    font-family: var(--font-display);
+    font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.5rem);
+    line-height: 1.12;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+  .fs-close p { margin: 0; }
+</style>

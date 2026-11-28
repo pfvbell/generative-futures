@@ -1,0 +1,178 @@
+{
+  "updated": "28 November 2026",
+  "fieldOrder": [
+    { "k": "gdp", "label": "Nominal GDP", "method": "Current prices, latest year." },
+    { "k": "wageShare", "label": "Compensation of employees", "method": "Wages, salaries and employer contributions, % of GDP." },
+    { "k": "cognitiveShare", "label": "Wage bill in cognitive occupations", "method": "ISCO-08 groups 1 to 4: managers, professionals, technicians and associate professionals, clerical workers." },
+    { "k": "labourTax", "label": "Tax on wages", "method": "Income tax and social contributions, % of compensation of employees." },
+    { "k": "corpTax", "label": "Corporate tax rate", "method": "Headline rate for a large company." },
+    { "k": "exposedExports", "label": "Services exports exposed to AI", "method": "Telecoms, computer and information services plus other business services, % of GDP." },
+    { "k": "currentAccount", "label": "Current account", "method": "% of GDP." },
+    { "k": "vatRate", "label": "VAT on imported digital services", "method": "Rate on a cross-border service bought by a consumer." }
+  ],
+  "global": {
+    "profitKept": { "value": 40, "label": "Savings kept as profit taxed at home", "basis": "Assumption. The rest is competed away in lower prices or booked abroad." },
+    "exportLabour": { "value": 60, "label": "Labour share of exposed exports", "basis": "Assumption. Business services are labour-intensive." },
+    "vatSticks": { "value": 25, "label": "AI spend on which VAT is not reclaimed", "basis": "Assumption. Consumers, plus VAT-exempt buyers in finance, health, education and government." },
+    "domesticMargin": { "value": 30, "label": "Taxable margin of domestic AI providers", "basis": "Assumption." }
+  },
+  "countries": {
+    "uk": {
+      "name": "United Kingdom",
+      "today": { "levy": 0, "dst": 0, "wht": 0, "vat": true },
+      "rules": "The UK's 2% digital services tax, still in force in late 2026, applies to search engines, social media and online marketplaces. Standalone AI, cloud and software services are outside it. Business buyers self-account for VAT on imported services under the reverse charge. Fully taxable firms recover it, but VAT-exempt buyers such as banks and insurers bear it as a cost.",
+      "rulesSources": [
+        { "title": "HMRC, Digital Services Tax scope", "url": "https://www.gov.uk/guidance/check-if-you-need-to-register-for-digital-services-tax" },
+        { "title": "HMRC, VAT Notice 741A", "url": "https://www.gov.uk/guidance/vat-place-of-supply-of-services-notice-741a" }
+      ],
+      "fields": {
+        "cognitiveShare": {
+          "value": 79.3, "year": "2026",
+          "source": "ONS, ASHE table 2.7a",
+          "url": "https://www.ons.gov.uk/employmentandlabourmarket/peopleinwork/earningsandworkinghours/datasets/occupation2digitsocashetable2",
+          "note": "Jobs times mean annual pay, SOC 2020 groups 1 to 4. They hold 65.9% of jobs. ILOSTAT gives 77.4%."
+        },
+        "labourTax": {
+          "value": 34.3, "year": "2025-26",
+          "source": "HMRC receipts over ONS DTWM",
+          "url": "https://www.gov.uk/government/statistics/hmrc-tax-and-nics-receipts-for-the-uk",
+          "note": "Income tax £326.9bn plus NICs £200.8bn, over pay of £1,540.9bn. Income tax includes tax on pensions and self-employment."
+        },
+        "corpTax": {
+          "value": 25, "year": "2026-27",
+          "source": "GOV.UK, Corporation Tax rates",
+          "url": "https://www.gov.uk/government/publications/rates-and-allowances-corporation-tax/rates-and-allowances-corporation-tax"
+        },
+        "exposedExports": {
+          "value": 7.6, "year": "2025",
+          "source": "ONS, Pink Book 2026, table 3.1",
+          "url": "https://www.ons.gov.uk/economy/nationalaccounts/balanceofpayments/datasets/3tradeinservicesthepinkbook2016",
+          "note": "£232.8bn: telecoms, computer and information £53.6bn, other business services £179.2bn."
+        },
+        "vatRate": {
+          "value": 20, "year": "2026",
+          "source": "HMRC, VAT on digital services",
+          "url": "https://www.gov.uk/guidance/the-vat-rules-if-you-supply-digital-services-to-private-consumers"
+        }
+      }
+    },
+    "in": {
+      "name": "India",
+      "today": { "levy": 0, "dst": 0, "wht": 0, "vat": true },
+      "rules": "India scrapped its 2% levy on e-commerce operators in August 2024 and its 6% levy on online advertising in April 2025. In 2021 the Supreme Court held that software licence payments to treaty-country suppliers are not royalties, so no tax is withheld. Later rulings treat most cloud and SaaS fees the same way. Imported online services bear 18% GST.",
+      "rulesSources": [
+        { "title": "Income Tax Department, equalisation levy", "url": "https://www.incometaxindia.gov.in/w/equalisation-levy-1" },
+        { "title": "Engineering Analysis v CIT, 2021", "url": "https://api.sci.gov.in/supremecourt/2011/38137/38137_2011_33_1501_26629_Order_02-Mar-2021.pdf" },
+        { "title": "PwC on cloud fees and the India-US treaty", "url": "https://www.pwc.in/assets/pdfs/news-alert/tax-insights/2023/pwc_tax_insights_5_august_2023_receipts_from_cloud_computing_services_not_taxable_as_royalty_fts_or_fis_as_per_the_india_usa_dtaa.pdf" }
+      ],
+      "fields": {
+        "gdp": {
+          "value": 345.4, "year": "2025-26",
+          "source": "MoSPI, National Accounts Statistics 2026",
+          "url": "https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/aug/doc_9748_20260831_15530601.pdf",
+          "note": "Provisional estimate, new series with base year 2022-23."
+        },
+        "wageShare": {
+          "value": 31.8, "year": "2019-20",
+          "source": "UN national accounts data, from MoSPI",
+          "url": "https://data.un.org/Data.aspx?d=SNA&f=group_code%3a401%3bcountry_code%3a356",
+          "note": "Old series, base year 2011-12. The new series has not yet been extracted."
+        },
+        "cognitiveShare": {
+          "value": 43.5, "year": "2025",
+          "source": "ILOSTAT and PLFS 2025",
+          "url": "https://rplumber.ilo.org/data/indicator/?id=EES_TEES_SEX_OCU_NB_A&ref_area=IND&sex=SEX_T&format=.csv",
+          "note": "Estimate including casual workers. Regular salaried employees only: 58.8% of their wage bill, 38.2% of them."
+        },
+        "labourTax": {
+          "value": 10.8, "year": "2025-26",
+          "source": "CBDT direct tax collections",
+          "url": "https://www.incometaxindia.gov.in/documents/d/guest/direct-tax-collections-for-fy2025-26-as-on-31-03-2026-pdf",
+          "note": "Estimate. Personal income tax of ₹11.8 lakh crore over compensation at 31.8% of GDP. EPF and ESIC excluded."
+        },
+        "corpTax": {
+          "value": 25.2, "year": "2026-27",
+          "source": "PwC Worldwide Tax Summaries",
+          "url": "https://taxsummaries.pwc.com/India/Corporate/Taxes-on-corporate-income",
+          "note": "22% plus 10% surcharge and 4% cess, concessional regime."
+        },
+        "exposedExports": {
+          "value": 8.5, "year": "2025-26",
+          "source": "RBI data, via PIB",
+          "url": "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2288851",
+          "note": "US$330.8bn: telecoms, computer and information $206.6bn, business services $124.2bn."
+        },
+        "currentAccount": {
+          "value": -0.6, "year": "2025-26",
+          "source": "RBI, balance of payments Q4 2025-26",
+          "url": "https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=62890",
+          "note": "Preliminary."
+        },
+        "vatRate": {
+          "value": 18, "year": "2026",
+          "source": "CBIC, GST on OIDAR services",
+          "url": "https://cbic-gst.gov.in/hindi/pdf/e-version-gst-fliers/OIDAR_online%20version_online%20version_20_July_2017.pdf",
+          "note": "Includes cloud services. Business buyers pay by reverse charge and claim credit."
+        }
+      }
+    },
+    "br": {
+      "name": "Brazil",
+      "today": { "levy": 0, "dst": 0, "wht": 25, "vat": true },
+      "rules": "Payments abroad for cloud and AI services face 15% withholding income tax, 9.25% PIS/COFINS-Import, 2% to 5% ISS and 3.5% IOF on the exchange. The tax authority treats SaaS as a technical service owing 10% CIDE. The 2023 reform replaces PIS/COFINS and ISS with a dual VAT, CBS and IBS, phased in 2026 to 2033. Withholding tax and CIDE stay.",
+      "rulesSources": [
+        { "title": "Receita Federal, SC Cosit 191/2017", "url": "http://normas.receita.fazenda.gov.br/sijut2consulta/link.action?idAto=81598&visao=anotado" },
+        { "title": "STF on CIDE, Tema 914", "url": "https://noticias.stf.jus.br/postsnoticias/stf-valida-alteracoes-que-ampliaram-cobranca-da-cide-tecnologia/" },
+        { "title": "LC 214/2025", "url": "https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp214compilado.htm" }
+      ],
+      "fields": {
+        "gdp": {
+          "value": 12739, "year": "2025",
+          "source": "IBGE, quarterly national accounts",
+          "url": "https://agenciadenoticias.ibge.gov.br/agencia-sala-de-imprensa/45968-pib-cresce-2-3-em-2025-e-fecha-o-ano-em-r-12-7-trilhoes.html"
+        },
+        "wageShare": {
+          "value": 39.2, "year": "2021",
+          "source": "IBGE, SCN 2024, table 5",
+          "url": "https://ftp.ibge.gov.br/Contas_Nacionais/Sistema_de_Contas_Nacionais/2024/tabelas_xls/sinoticas/tab05.xls",
+          "note": "Latest year IBGE publishes. Depressed by the commodity boom: 43.5% in 2019, 42.0% in 2020."
+        },
+        "cognitiveShare": {
+          "value": 59.2, "year": "2025",
+          "source": "ILOSTAT, from PNAD Contínua",
+          "url": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_OCU_NB_A&ref_area=BRA&sex=SEX_T&timefrom=2019&format=.csv",
+          "note": "Employees times mean monthly earnings, ISCO-08 groups 1 to 4. They hold 40.1% of employees."
+        },
+        "labourTax": {
+          "value": 24.0, "year": "2021",
+          "source": "Receita Federal, Carga Tributária 2024",
+          "url": "https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/estudos/carga-tributaria/carga-tributaria-no-brasil-2024/view",
+          "note": "Payroll taxes and income tax on wages, over IBGE compensation. Excludes FGTS."
+        },
+        "corpTax": {
+          "value": 34, "year": "2026",
+          "source": "Lei 9.249/1995 and Lei 7.689/1988",
+          "url": "https://www.planalto.gov.br/ccivil_03/leis/l9249.htm",
+          "note": "IRPJ 15% plus 10% surtax, plus CSLL 9%."
+        },
+        "exposedExports": {
+          "value": 1.3, "year": "2025",
+          "source": "BCB, balance of payments",
+          "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.22786/dados?formato=json&dataInicial=01/01/2025&dataFinal=31/12/2025",
+          "note": "US$28.7bn: telecoms, computer and information $7.5bn, other business services $21.2bn."
+        },
+        "currentAccount": {
+          "value": -3.0, "year": "2025",
+          "source": "BCB, SGS 23079",
+          "url": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.23079/dados?formato=json&dataInicial=01/12/2025&dataFinal=31/12/2025"
+        },
+        "vatRate": {
+          "value": 14.25, "year": "2026",
+          "source": "Lei 10.865/2004 and LC 116/2003",
+          "url": "https://www.planalto.gov.br/ccivil_03/_ato2004-2006/2004/lei/l10.865.htm",
+          "note": "PIS/COFINS-Import 9.25% plus ISS at up to 5%. ISS cannot be reclaimed."
+        }
+      }
+    }
+  }
+}

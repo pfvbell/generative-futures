@@ -1,0 +1,82 @@
+{
+  "checked": "2026-11-28",
+  "rows": [
+    {
+      "name": "Income tax and social contributions",
+      "onshore": "no", "collect": "no", "grows": "no", "risk": "low",
+      "verdict": "Shrinks",
+      "note": "The base leaves with the work.",
+      "sources": []
+    },
+    {
+      "name": "Corporation tax on the savings",
+      "onshore": "part", "collect": "part", "grows": "part", "risk": "low",
+      "verdict": "Partly",
+      "note": "Only where savings stay as profit booked at home.",
+      "sources": []
+    },
+    {
+      "name": "VAT on API calls",
+      "onshore": "yes", "collect": "yes", "grows": "yes", "risk": "low",
+      "verdict": "In name only",
+      "note": "Business buyers self-account by reverse charge and reclaim it. It sticks mainly on consumers and on VAT-exempt buyers such as banks, insurers, hospitals, schools and public bodies.",
+      "sources": [
+        { "title": "OECD International VAT/GST Guidelines", "url": "https://www.oecd.org/taxation/international-vat-gst-guidelines_9789264271401-en" }
+      ]
+    },
+    {
+      "name": "Digital services taxes",
+      "onshore": "yes", "collect": "yes", "grows": "part", "risk": "high",
+      "verdict": "Contested",
+      "note": "Most tax ads, marketplaces, social media and user data, not cloud or AI APIs. Turkey's also covers software and apps. The US investigated DSTs under Section 301 from 2019 to 2021 and still threatens tariffs.",
+      "sources": [
+        { "title": "USTR, Section 301 DST investigations", "url": "https://ustr.gov/issue-areas/enforcement/section-301-investigations/section-301-digital-services-taxes" },
+        { "title": "Presidential memorandum, 21 Feb 2025", "url": "https://www.federalregister.gov/documents/full_text/html/2025/02/26/2025-03188.html" },
+        { "title": "Tax Foundation, DSTs in Europe 2026", "url": "https://taxfoundation.org/data/all/eu/digital-services-taxes-europe/" }
+      ]
+    },
+    {
+      "name": "Taxes on compute use",
+      "onshore": "yes", "collect": "part", "grows": "yes", "risk": "med",
+      "verdict": "If measurable",
+      "note": "Needs a meter: tokens, compute or payments by domestic users. No AI-specific tax exists yet. US proposals in 2026 would tax AI tokens or data-centre receipts, and Chicago already taxes cloud computing as a lease at 15%.",
+      "sources": [
+        { "title": "CRS, Taxing AI (R49520)", "url": "https://www.everycrsreport.com/files/2026-11-18_R49520_89f5bd00177f068d1c0bfa42cffcb1cfe4d0f36c.pdf" },
+        { "title": "Senate Finance, data centre tax draft", "url": "https://www.finance.senate.gov/wp-content/uploads/2026/10/102326_data_center_tax_package_leg_text_discussion_draft.pdf" },
+        { "title": "Fortune on H.R. 10044", "url": "https://fortune.com/2026/09/01/bill-tax-ai-tokens-fund-jobs-technology-unemployment/" },
+        { "title": "EY on Chicago's lease tax", "url": "https://taxnews.ey.com/news/2026-0384-chicago-fy26-budget-bill-increases-various-taxes-creates-new-social-media-amusement-tax" }
+      ]
+    },
+    {
+      "name": "Withholding on payments abroad",
+      "onshore": "yes", "collect": "yes", "grows": "yes", "risk": "high",
+      "verdict": "Where treaties allow",
+      "note": "Collected from the domestic payer. Treaties often cut it to zero for service fees unless they include a technical or digital services article, such as UN Model Articles 12AA or 12B. Whether a payment is a royalty is fought in court.",
+      "sources": [
+        { "title": "UN Model Article 12B", "url": "https://financing.desa.un.org/sites/default/files/2021-09/Article%2012B%20and%20Commentary%20after%2022nd%20Session%20Meetings%2029%20April%202021.pdf" },
+        { "title": "IBFD on the 2025 UN Model", "url": "https://www.ibfd.org/news/un-tax-committee-releases-2025-un-model-tax-convention" },
+        { "title": "Engineering Analysis v CIT, 2021", "url": "https://api.sci.gov.in/supremecourt/2011/38137/38137_2011_33_1501_26629_Order_02-Mar-2021.pdf" }
+      ]
+    },
+    {
+      "name": "Terms in data-centre deals",
+      "onshore": "part", "collect": "yes", "grows": "part", "risk": "low",
+      "verdict": "For onshore compute",
+      "note": "“Host countries could demand equity in exchange for energy, land and permits.” France's state bank Bpifrance is a partner in a planned 1.4 GW AI campus, and the US took 9.9% of Intel in August 2025.",
+      "sources": [
+        { "title": "Bpifrance, MGX, Mistral and Nvidia campus", "url": "https://polytechnique.edu/en/press-room/press-releases/mgx-bpifrance-mistral-ai-and-nvidia-launch-joint-venture-build-europes-largest-ai-campus-france" },
+        { "title": "Intel and the US government", "url": "https://newsroom.intel.com/corporate/intel-and-trump-administration-reach-historic-agreement" }
+      ]
+    },
+    {
+      "name": "OECD Pillar One",
+      "onshore": "yes", "collect": "part", "grows": "yes", "risk": "high",
+      "verdict": "Stalled",
+      "note": "The US disowned the deal in January 2025. Amount A was never signed, and the OECD reopened talks on digital taxation in October 2026.",
+      "sources": [
+        { "title": "Presidential memorandum, 20 Jan 2025", "url": "https://www.federalregister.gov/documents/full_text/html/2025/01/30/2025-02043.html" },
+        { "title": "OECD Inclusive Framework plenary, Oct 2026", "url": "https://www.oecd.org/en/about/news/announcements/2026/10/international-tax-co-operation-inclusive-framework-on-beps-marks-10th-anniversary-at-plenary-meeting-in-paris.html" }
+      ]
+    }
+  ]
+}
