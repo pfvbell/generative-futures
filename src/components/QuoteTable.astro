@@ -1,0 +1,224 @@
+---
+/**
+ * QuoteTable, the full analogy dataset as a filterable, sortable table.
+ * Each row is compact (2-line quote preview) and expands on click to a full
+ * detail panel. All rows render in the DOM (SEO/AEO); the client script filters,
+ * sorts and toggles. Data: src/data/analogies.json
+ */
+import data from '../data/analogies.json';
+const entries = (data.entries as any[]).slice();
+const facets = data.facets as any;
+
+const catColour: Record<string, string> = {
+  'Transformative GPT': 'var(--accent)',
+  'Dangerous dual-use': 'var(--amber)',
+  'Geopolitical competition': '#b4451f',
+  Governance: '#1d7a46',
+  'Risk/catastrophe': '#9a2f2f',
+  'Labour disruption': '#6b4bc4',
+  'Epistemic/civilisational': '#0e7490',
+};
+entries.sort((a, b) => (b.year || '').localeCompare(a.year || '') || a.speaker.localeCompare(b.speaker));
+const search = (e: any) =>
+  [e.speaker, e.role, e.analogy, e.category, e.quote, e.purpose, e.country, e.source].join(' ').toLowerCase();
+---
+
+<div class="qt">
+  <div class="qt-bar">
+    <input class="qt-search" type="search" id="qt-search" placeholder="Search quotes, speakers, analogies…" aria-label="Search quotes" />
+    <div class="qt-selects">
+      <label>Bloc<select id="qt-bloc"><option value="">All</option>{facets.blocs.map((f: any) => <option value={f.name}>{f.name} ({f.n})</option>)}</select></label>
+      <label>Speaker<select id="qt-type"><option value="">All</option>{facets.speakerTypes.map((f: any) => <option value={f.name}>{f.name} ({f.n})</option>)}</select></label>
+      <label>Analogy type<select id="qt-cat"><option value="">All</option>{facets.categories.map((f: any) => <option value={f.name}>{f.name} ({f.n})</option>)}</select></label>
+    </div>
+    <div class="qt-meta">
+      <span class="qt-count"><span id="qt-n">{entries.length}</span> / {entries.length}</span>
+      <button class="qt-reset" id="qt-reset" type="button" hidden>Clear ✕</button>
+    </div>
+  </div>
+
+  <div class="qt-scroll">
+    <table class="qt-table" id="qt-table">
+      <thead>
+        <tr>
+          <th scope="col">Quote</th>
+          <th data-sort="speaker" class="qt-sortable" scope="col">Speaker <span class="qt-arrow"></span></th>
+          <th data-sort="year" class="qt-sortable qt-num" scope="col">Year <span class="qt-arrow">▼</span></th>
+          <th data-sort="analogy" class="qt-sortable" scope="col">Analogy <span class="qt-arrow"></span></th>
+          <th class="qt-sortable" data-sort="cat" scope="col">Type <span class="qt-arrow"></span></th>
+          <th class="qt-src-col" scope="col">Source</th>
+        </tr>
+      </thead>
+      <tbody id="qt-body">
+        {entries.map((e) => (
+          <>
+            <tr
+              class="qt-row"
+              tabindex="0"
+              aria-expanded="false"
+              aria-controls={`qd-${e.id}`}
+              data-bloc={e.bloc}
+              data-type={e.speakerType}
+              data-cat={e.primaryCategory}
+              data-year={e.year || '0'}
+              data-speaker={e.speaker}
+              data-analogy={e.analogy}
+              data-text={search(e)}
+            >
+              <td class="qt-quote"><span class="qt-caret" aria-hidden="true">▸</span><span class="qt-qtext">{e.quote}</span></td>
+              <td class="qt-speaker"><b>{e.speaker}</b><span>{e.country}</span></td>
+              <td class="qt-year">{e.date}</td>
+              <td class="qt-analogy">{e.analogy}</td>
+              <td class="qt-type"><span class="qt-dot" style={`background:${catColour[e.primaryCategory] || 'var(--muted)'}`}></span><span>{e.primaryCategory}</span></td>
+              <td class="qt-src">{e.source}</td>
+            </tr>
+            <tr class="qt-detail" id={`qd-${e.id}`} hidden>
+              <td colspan="6">
+                <div class="qt-d">
+                  <p class="qt-d-quote">“{e.quote}”</p>
+                  <dl class="qt-d-meta">
+                    <div><dt>Speaker</dt><dd>{e.speaker}, {e.role}</dd></div>
+                    <div><dt>Country / bloc</dt><dd>{e.country} · {e.bloc}</dd></div>
+                    <div><dt>Date</dt><dd>{e.date}</dd></div>
+                    <div><dt>Analogy</dt><dd>{e.analogy}</dd></div>
+                    <div><dt>Analogy type</dt><dd><span class="qt-dot" style={`background:${catColour[e.primaryCategory] || 'var(--muted)'}`}></span>{e.category}</dd></div>
+                    <div><dt>Rhetorical purpose</dt><dd>{e.purpose}</dd></div>
+                    <div class="qt-d-wide"><dt>Source</dt><dd>{e.source}</dd></div>
+                  </dl>
+                </div>
+              </td>
+            </tr>
+          </>
+        ))}
+      </tbody>
+    </table>
+    <p class="qt-empty" id="qt-empty" hidden>No quotes match those filters.</p>
+  </div>
+</div>
+
+<style>
+  .qt { margin: 1.5rem 0; }
+  .qt-bar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.9rem 1.25rem; padding: 1.1rem 1.2rem; background: var(--bg-soft); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 1.25rem; }
+  .qt-search { flex: 1 1 16rem; font: inherit; font-size: 0.95rem; padding: 0.6rem 0.9rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; color: var(--ink); }
+  .qt-search:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+  .qt-selects { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+  .qt-selects label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.68rem; letter-spacing: 0.02em; color: var(--muted); font-weight: 700; }
+  .qt-selects select { font: inherit; font-size: 0.88rem; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: #fff; color: var(--ink); cursor: pointer; }
+  .qt-meta { display: flex; align-items: center; gap: 0.8rem; margin-left: auto; }
+  .qt-count { font-family: var(--font-mono); font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .qt-count span { color: var(--ink); font-weight: 600; }
+  .qt-reset { font: inherit; font-size: 0.8rem; background: none; border: none; color: var(--accent); cursor: pointer; }
+
+  .qt-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+  table.qt-table { border-collapse: collapse; width: 100%; min-width: 900px; font-size: 0.92rem; }
+  .qt-table thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-tint); text-align: left; font-size: 0.7rem; letter-spacing: 0.02em; color: var(--ink-soft); font-weight: 700; padding: 0.7rem 0.85rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .qt-sortable { cursor: pointer; user-select: none; }
+  .qt-sortable:hover { color: var(--ink); }
+  .qt-arrow { color: var(--accent); font-size: 0.7rem; }
+
+  .qt-row { border-bottom: 1px solid var(--line-soft); cursor: pointer; }
+  .qt-row:hover { background: var(--bg-soft); }
+  .qt-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .qt-row[aria-expanded='true'] { background: var(--bg-soft); }
+  .qt-row[hidden], .qt-detail[hidden] { display: none; }
+  .qt-table td { padding: 0.7rem 0.85rem; vertical-align: top; }
+  .qt-quote { display: flex; gap: 0.45rem; }
+  .qt-caret { color: var(--muted); font-size: 0.72rem; margin-top: 0.28rem; transition: transform 0.12s ease; flex: none; }
+  .qt-row[aria-expanded='true'] .qt-caret { transform: rotate(90deg); color: var(--accent); }
+  .qt-qtext { font-family: var(--font-serif); font-size: 1rem; line-height: 1.4; color: var(--ink); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-width: 18rem; }
+  .qt-speaker { white-space: nowrap; }
+  .qt-speaker b { display: block; color: var(--ink); font-weight: 600; }
+  .qt-speaker span { font-size: 0.76rem; color: var(--muted); }
+  .qt-year { white-space: nowrap; font-family: var(--font-mono); font-size: 0.82rem; color: var(--ink-soft); }
+  .qt-analogy { font-weight: 600; color: var(--ink); min-width: 8rem; }
+  .qt-type { white-space: nowrap; }
+  .qt-type span:last-child { font-size: 0.82rem; color: var(--ink-soft); }
+  .qt-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 0.45rem; vertical-align: middle; flex: none; }
+  .qt-src { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); line-height: 1.4; min-width: 9rem; }
+
+  .qt-detail td { padding: 0; background: var(--bg-tint); border-bottom: 1px solid var(--line); }
+  .qt-d { padding: 1.2rem 1.4rem 1.4rem 1.9rem; border-left: 3px solid var(--accent); }
+  .qt-d-quote { font-family: var(--font-serif); font-size: 1.28rem; line-height: 1.5; color: var(--ink); margin: 0 0 1.1rem; max-width: 60ch; }
+  .qt-d-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9rem 1.6rem; margin: 0; }
+  .qt-d-meta > div { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+  .qt-d-meta .qt-d-wide { grid-column: 1 / -1; }
+  .qt-d-meta dt { font-size: 0.66rem; letter-spacing: 0.02em; color: var(--muted); font-weight: 700; }
+  .qt-d-meta dd { margin: 0; font-size: 0.92rem; color: var(--ink-soft); line-height: 1.4; }
+  .qt-empty { text-align: center; color: var(--muted); padding: 2.5rem 1rem; margin: 0; }
+
+  @media (max-width: 900px) { .qt-src-col, .qt-src { display: none; } }
+  @media (max-width: 620px) { .qt-d-meta { grid-template-columns: 1fr; } }
+</style>
+
+<script>
+  (function () {
+    const root = document.querySelector('.qt');
+    if (!root) return;
+    const body = root.querySelector('#qt-body') as HTMLElement;
+    const rows = Array.from(body.querySelectorAll('tr.qt-row')) as HTMLElement[];
+    const searchEl = root.querySelector('#qt-search') as HTMLInputElement;
+    const selBloc = root.querySelector('#qt-bloc') as HTMLSelectElement;
+    const selType = root.querySelector('#qt-type') as HTMLSelectElement;
+    const selCat = root.querySelector('#qt-cat') as HTMLSelectElement;
+    const nEl = root.querySelector('#qt-n');
+    const emptyEl = root.querySelector('#qt-empty') as HTMLElement;
+    const resetBtn = root.querySelector('#qt-reset') as HTMLElement;
+    const detailOf = (r: HTMLElement) => r.nextElementSibling as HTMLElement | null;
+    let sortKey = 'year';
+    let sortDir = -1;
+
+    function filter() {
+      const q = (searchEl.value || '').trim().toLowerCase();
+      const b = selBloc.value, t = selType.value, c = selCat.value;
+      let n = 0;
+      for (const r of rows) {
+        const show =
+          (!q || (r.dataset.text || '').includes(q)) &&
+          (!b || r.dataset.bloc === b) &&
+          (!t || r.dataset.type === t) &&
+          (!c || r.dataset.cat === c);
+        r.hidden = !show;
+        const d = detailOf(r);
+        if (d) d.hidden = !show || r.getAttribute('aria-expanded') !== 'true';
+        if (show) n++;
+      }
+      if (nEl) nEl.textContent = String(n);
+      if (emptyEl) emptyEl.hidden = n !== 0;
+      if (resetBtn) resetBtn.hidden = !(q || b || t || c);
+    }
+    function sortBy(key: string) {
+      if (sortKey === key) sortDir *= -1;
+      else { sortKey = key; sortDir = key === 'year' ? -1 : 1; }
+      const val = (r: HTMLElement) => (key === 'year' ? (r.dataset.year || '0') : (r.dataset[key] || '').toLowerCase());
+      rows.slice().sort((a, b) => {
+        const va = val(a), vb = val(b);
+        return va < vb ? -sortDir : va > vb ? sortDir : 0;
+      }).forEach((r) => { body.appendChild(r); const d = detailOf(r); if (d) body.appendChild(d); });
+      root.querySelectorAll('.qt-arrow').forEach((el) => (el.textContent = ''));
+      const th = root.querySelector(`[data-sort="${key}"] .qt-arrow`);
+      if (th) th.textContent = sortDir === 1 ? '▲' : '▼';
+    }
+
+    searchEl.addEventListener('input', filter);
+    [selBloc, selType, selCat].forEach((el) => el.addEventListener('change', filter));
+    root.querySelectorAll('.qt-sortable').forEach((th) =>
+      th.addEventListener('click', () => sortBy((th as HTMLElement).dataset.sort as string)),
+    );
+    resetBtn && resetBtn.addEventListener('click', () => {
+      searchEl.value = ''; selBloc.value = ''; selType.value = ''; selCat.value = ''; filter();
+    });
+
+    rows.forEach((r) => {
+      const d = detailOf(r);
+      const toggle = () => {
+        const open = r.getAttribute('aria-expanded') === 'true';
+        r.setAttribute('aria-expanded', String(!open));
+        if (d) d.hidden = open;
+      };
+      r.addEventListener('click', toggle);
+      r.addEventListener('keydown', (e: KeyboardEvent) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+      });
+    });
+  })();
+</script>

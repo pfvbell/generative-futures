@@ -1,0 +1,119 @@
+---
+/**
+ * KeyPeople, per-speaker breakdown of AI analogies: how many times each recurring
+ * figure reached for each analogy type, expandable to their quotes. Static + clickable
+ * (native <details>). Data: src/data/analogies.json
+ */
+import data from '../data/analogies.json';
+const entries = data.entries as any[];
+
+const catColour: Record<string, string> = {
+  'Transformative GPT': 'var(--accent)',
+  'Dangerous dual-use': 'var(--amber)',
+  'Geopolitical competition': '#b4451f',
+  Governance: '#1d7a46',
+  'Risk/catastrophe': '#9a2f2f',
+  'Labour disruption': '#6b4bc4',
+  'Epistemic/civilisational': '#0e7490',
+};
+const CAT_ORDER = Object.keys(catColour);
+
+// group by speaker
+const map = new Map<string, any>();
+for (const e of entries) {
+  if (!map.has(e.speaker)) {
+    map.set(e.speaker, { speaker: e.speaker, role: e.role, country: e.country, bloc: e.bloc, count: 0, cats: {}, items: [] });
+  }
+  const r = map.get(e.speaker);
+  r.count++;
+  r.cats[e.primaryCategory] = (r.cats[e.primaryCategory] || 0) + 1;
+  r.items.push(e);
+}
+const people = [...map.values()]
+  .filter((p) => p.count >= 2 && p.speaker.toLowerCase() !== 'cais signatories')
+  .map((p) => ({
+    ...p,
+    catList: CAT_ORDER.filter((c) => p.cats[c]).map((c) => ({ cat: c, n: p.cats[c], colour: catColour[c] })),
+    items: p.items.slice().sort((a: any, b: any) => (a.year || '').localeCompare(b.year || '')),
+  }))
+  .sort((a, b) => b.count - a.count || b.catList.length - a.catList.length);
+const others = entries.length - people.reduce((s, p) => s + p.count, 0);
+---
+
+<div class="kp">
+  <div class="kp-legend">
+    {CAT_ORDER.map((c) => (
+      <span class="kp-leg"><span class="kp-dot" style={`background:${catColour[c]}`}></span>{c}</span>
+    ))}
+  </div>
+
+  <div class="kp-grid">
+    {people.map((p) => (
+      <details class="kp-card">
+        <summary>
+          <div class="kp-head">
+            <span class="kp-name">{p.speaker}</span>
+            <span class="kp-count">{p.count}<small>uses</small></span>
+          </div>
+          <span class="kp-role">{p.role}</span>
+          <div class="kp-bar" role="img" aria-label={`${p.count} analogy uses by type`}>
+            {p.catList.map((c: any) => (
+              <span class="kp-seg" style={`flex:${c.n};background:${c.colour}`} title={`${c.cat}: ${c.n}`}></span>
+            ))}
+          </div>
+          <div class="kp-tally">
+            {p.catList.map((c: any) => (
+              <span class="kp-pill"><span class="kp-dot" style={`background:${c.colour}`}></span>{c.cat} <b>×{c.n}</b></span>
+            ))}
+          </div>
+          <span class="kp-more">Quotes ↓</span>
+        </summary>
+        <ul class="kp-quotes">
+          {p.items.map((e: any) => (
+            <li style={`--c:${catColour[e.primaryCategory] || 'var(--muted)'}`}>
+              <div class="kp-q-head"><span class="kp-q-analogy">{e.analogy}</span>{e.year && <span class="kp-q-year">{e.year}</span>}</div>
+              {e.quote && <p class="kp-q-quote">{e.quote}</p>}
+              <span class="kp-q-src">{e.purpose} · {e.source}</span>
+            </li>
+          ))}
+        </ul>
+      </details>
+    ))}
+  </div>
+  <p class="kp-note">Showing {people.length} figures who used two or more analogies. A further {others} statements come from speakers with a single entry. All are in the tracker below.</p>
+</div>
+
+<style>
+  .kp { margin: 1.75rem 0 1rem; }
+  .kp-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-bottom: 1.1rem; }
+  .kp-leg { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.76rem; color: var(--ink-soft); }
+  .kp-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; display: inline-block; }
+
+  .kp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1rem; }
+  .kp-card { border: 1px solid var(--line); border-radius: var(--radius); background: #fff; overflow: hidden; }
+  .kp-card[open] { border-color: #d4d8e0; }
+  .kp-card > summary { list-style: none; cursor: pointer; padding: 1.2rem 1.3rem; }
+  .kp-card > summary::-webkit-details-marker { display: none; }
+  .kp-card > summary:hover { background: var(--bg-soft); }
+  .kp-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.75rem; }
+  .kp-name { font-weight: 700; font-size: 1.08rem; color: var(--ink); letter-spacing: -0.01em; }
+  .kp-count { font-family: var(--font-mono); font-weight: 700; font-size: 1.35rem; color: var(--navy); line-height: 1; }
+  .kp-count small { font-family: var(--font-sans); font-size: 0.62rem; font-weight: 500; color: var(--muted); letter-spacing: 0.02em; margin-left: 0.2rem; }
+  .kp-role { display: block; font-size: 0.82rem; color: var(--muted); margin: 0.15rem 0 0.9rem; line-height: 1.35; }
+  .kp-bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--bg-tint); gap: 1.5px; }
+  .kp-seg { display: block; min-width: 3px; }
+  .kp-tally { display: flex; flex-wrap: wrap; gap: 0.35rem; margin-top: 0.8rem; }
+  .kp-pill { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.74rem; color: var(--ink-soft); background: var(--bg-soft); border: 1px solid var(--line); border-radius: 999px; padding: 0.12rem 0.5rem; }
+  .kp-pill b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .kp-more { display: inline-block; margin-top: 0.9rem; font-family: var(--font-mono); font-size: 0.72rem; color: var(--accent); }
+  .kp-card[open] .kp-more { color: var(--muted); }
+
+  .kp-quotes { list-style: none; margin: 0; padding: 0 1.3rem 1.1rem; }
+  .kp-quotes li { border-left: 3px solid var(--c, var(--muted)); padding: 0.15rem 0 0.15rem 0.85rem; margin-bottom: 1rem; }
+  .kp-q-head { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+  .kp-q-analogy { font-weight: 600; font-size: 0.92rem; color: var(--ink); }
+  .kp-q-year { font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); flex: none; }
+  .kp-q-quote { font-family: var(--font-serif); font-size: 1rem; line-height: 1.45; color: var(--ink); margin: 0.3rem 0 0.35rem; }
+  .kp-q-src { display: block; font-family: var(--font-mono); font-size: 0.66rem; color: var(--muted); line-height: 1.4; }
+  .kp-note { font-size: 0.85rem; color: var(--muted); margin: 1.25rem 0 0; }
+</style>
