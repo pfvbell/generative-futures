@@ -1,0 +1,59 @@
+---
+/**
+ * Fig. 1, the homepage diagram. From "now", one line forks into the two traps
+ * named in "What are Generative Futures?" (Inevitability and Nostalgia, with
+ * the essay's own definitions) and a third path that keeps branching.
+ *
+ * Every word comes from the essay; the small "trap 01" style labels are
+ * annotations. Styles live in global.css under "The fork diagram".
+ */
+---
+
+<figure class="fork">
+  <svg
+    viewBox="0 0 580 380"
+    role="img"
+    aria-label="Diagram: from now, one path forks into two traps, Inevitability and Nostalgia, and a third path, generative futures, which keeps branching."
+  >
+    <text class="fork__label" x="20" y="172">now</text>
+    <path class="fork__now" d="M20 190 H200"></path>
+    <circle cx="20" cy="190" r="5" fill="#101418"></circle>
+
+    <path class="fork__trap" d="M200 190 C240 190 250 44 290 40"></path>
+    <path class="fork__trap" d="M200 190 C240 190 250 324 290 328"></path>
+    <circle class="fork__trap-end" cx="290" cy="40" r="4"></circle>
+    <circle class="fork__trap-end" cx="290" cy="328" r="4"></circle>
+
+    <text class="fork__label" x="304" y="28">trap 01</text>
+    <text class="fork__name" x="304" y="47">Inevitability</text>
+    <text class="fork__def">
+      <tspan x="304" y="64">the belief that the effects of AI and</tspan>
+      <tspan x="304" y="78">emerging technologies are inevitable</tspan>
+    </text>
+
+    <text class="fork__label" x="304" y="316">trap 02</text>
+    <text class="fork__name" x="304" y="335">Nostalgia</text>
+    <text class="fork__def" x="304" y="352">the desire to simply reject them</text>
+
+    <path class="fork__path" pathLength="1" d="M200 190 H330"></path>
+    <path class="fork__path fork__path--fan" pathLength="1" d="M330 190 C410 190 440 120 550 112"></path>
+    <path class="fork__path fork__path--fan" pathLength="1" d="M330 190 C410 190 450 165 550 162"></path>
+    <path class="fork__path fork__path--fan" pathLength="1" d="M330 190 C410 190 450 215 550 218"></path>
+    <path class="fork__path fork__path--fan" pathLength="1" d="M330 190 C410 190 440 262 550 268"></path>
+    <circle class="fork__dot" cx="550" cy="112" r="5"></circle>
+    <circle class="fork__dot" cx="550" cy="162" r="5"></circle>
+    <circle class="fork__dot" cx="550" cy="218" r="5"></circle>
+    <circle class="fork__dot" cx="550" cy="268" r="5"></circle>
+    <circle class="fork__node" cx="200" cy="190" r="7"></circle>
+
+    <text class="fork__label fork__label--signal" x="300" y="100">path 03</text>
+    <text class="fork__name fork__name--signal">
+      <tspan x="300" y="121">Generative</tspan>
+      <tspan x="300" y="142">futures</tspan>
+    </text>
+  </svg>
+  <figcaption>
+    <span class="mono">Fig. 1</span>
+    <span>“In almost all cases the negotiation could have turned out differently, and still could.”</span>
+  </figcaption>
+</figure>

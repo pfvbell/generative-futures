@@ -1,0 +1,41 @@
+---
+/**
+ * The Generative Futures mark: one line that forks into three. The upper
+ * branch, the future we argue for, is drawn in the signal green; the rest
+ * takes the current text colour, so the mark works on paper and on ink.
+ */
+interface Props {
+  /** Rendered width in px; height follows the mark's 420×260 proportions. */
+  width?: number;
+  class?: string;
+  /** Accessible name. Omit when the mark sits beside the written name. */
+  label?: string;
+}
+const { width = 46, class: className = 'brand__mark', label } = Astro.props;
+const height = Math.round((width * 260) / 420);
+---
+
+<svg
+  class={className}
+  viewBox="50 120 420 260"
+  width={width}
+  height={height}
+  role={label ? 'img' : undefined}
+  aria-label={label}
+  aria-hidden={label ? undefined : 'true'}
+  focusable="false"
+>
+  <path
+    d="M64 262 H250 M250 262 L445 268 M250 262 C305 262 340 340 435 365"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="24"
+    stroke-linecap="round"></path>
+  <path
+    d="M250 262 C310 262 340 175 445 148"
+    fill="none"
+    style="stroke: var(--signal)"
+    stroke-width="24"
+    stroke-linecap="round"></path>
+  <circle cx="445" cy="148" r="32" style="fill: var(--signal)"></circle>
+</svg>

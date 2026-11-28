@@ -816,19 +816,9 @@ const schema = [
 </script>
 
 <style>
-  /* Dala Floda (Commercial Type) needs a web licence. Put the licensed files at
-     public/fonts/dala-floda/ and it takes over; until then the stack falls back to Bodoni or Didot. */
-  @font-face {
-    font-family: 'Dala Floda';
-    src: local('Dala Floda'), local('DalaFloda-Roman'),
-      url('/fonts/dala-floda/DalaFloda-Roman-Web.woff2') format('woff2');
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-  }
-
   /* Layout: a red poster masthead, a strip of headline figures, then one band per proposition with
-     its heading in a narrow left column and the exhibits beside it. Dala Floda for display only. */
+     its heading in a narrow left column and the exhibits beside it. The site's display face
+     (--font-display) for display only. */
   .gna {
     --na-red: #c8102e;
     --na-red-deep: #9e0c24;
@@ -839,7 +829,7 @@ const schema = [
     --na-axis: #b8afb0;
     --na-amber: #8f5300;
     --na-green: #2b7348;
-    --na-display: 'Dala Floda', 'Bodoni 72', Didot, 'Bodoni MT', Georgia, serif;
+    --na-display: var(--font-display);
   }
 
   /* Masthead */
